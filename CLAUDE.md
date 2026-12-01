@@ -4,21 +4,18 @@
 ## Session Learnings (auto-updated by handoff)
 
 ### Implicit Rules
-- Stack: Python 3.11+, FastAPI 0.115, asyncpg 0.30, Supabase PostgreSQL, uvicorn.
-- Auth: Bearer token (hex 64 chars) in Authorization header, 8h session expiry, SHA-256 password hashing (hashlib).
-- Env vars: DATABASE_URL (postgresql://...), RESEND_API_KEY.
-- CORS: ALLOWED_ORIGINS list in main.py must include frontend domain.
-- Admin seed password in schema uses placeholder SHA-256; user must change on first login.
-- D1 datetime('now') maps to PostgreSQL NOW(). D1 date('now','-Nd') maps to NOW() - INTERVAL 'N days'.
+- Stack: Cloudflare Workers+D1 (SQLite) backend (worker.js), Cloudflare Pages frontend (camusat-auth/ is site root)
+- API URL: https://camusat-api.mhamed-skhiri.workers.dev
+- Auth: Bearer token hex 64 chars in localStorage as camusat_token
+- Worker deploy: npx wrangler deploy — must run separately after git push; Pages auto-deploys, Worker does not
+- Git index.lock on Windows: Remove-Item .git\index.lock before commits
+- Cloudflare Pages serves camusat-auth/ as root — pages at /entree.html not /camusat-auth/entree.html
 
 ### Key Decisions
-- Decision: FastAPI+asyncpg chosen over supabase-py — Reason: full SQL/transaction control, no ORM overhead.
-- Decision: asyncpg $1/$2 params (not ?) — Reason: asyncpg placeholder syntax.
-- Decision: UUID for materiels/bases/sites/techniciens/mouvements/stock_base IDs; SERIAL for utilisateurs+demandes_sortie — Reason: matches D1 last_row_id.
-- Decision: permissions field is JSONB not TEXT — Reason: auto-deserializes in asyncpg.
-- Decision: RLS disabled on all tables — Reason: custom Bearer token auth, not Supabase auth.
-- Decision: ON CONFLICT DO UPDATE uses EXCLUDED.qte for stock_base upsert.
-- Decision: GREATEST(0,...) replaces MAX(0,...) for safe stock decrement.
-- Decision: Frontend kept on Cloudflare Pages — Reason: only API_URL constant changes.
+- Decision: Import fiche btn in form-footer not topbar — Reason: topbar was never rendering due to CSS bug, simpler placement avoids renderTopbar complexity
+- Decision: Remove premature close-style at entree.html line 39 — Reason: second close-style at line 130 is correct; content between was outside style block causing CSS as body text
+- Decision: Fix escaped backticks to real backticks in confirmImport — Reason: artifact of old code inside template literal moved outside, causing SyntaxError
+- Decision: Added camusat-warehouse.pages.dev to getCORS() CORS whitelist in worker.js — Reason: pages.dev origin was rejected, causing network error on login
+- Decision: Cloudflare Pages serves camusat-auth/ as site root — Reason: entree.html at /entree.html not /camusat-auth/entree.html
 
 <!-- handoff:learnings:end -->

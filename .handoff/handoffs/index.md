@@ -1,1 +1,2 @@
 2026-11-30T10:58:03.815Z | (none) | Migrate CAMUSAT BF warehouse management app (stock movements, user roles, approval workflows, Resend email) from Cloudfl | 2026-11-30/handoff-2026-11-30T10-58-03-815Z.md
+2026-12-01T16:36:35.037Z | entree.html, import fiche, cors, worker.js, cloudflare pages, syntax error, style tag, stock import | Debug+fix missing Import fiche button in entree.html, CAMUSAT BF warehouse app (Cloudflare Workers+D1 backend, Cloudflar | 2026-12-01/handoff-2026-12-01T16-36-35-037Z.md

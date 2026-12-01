@@ -811,7 +811,7 @@ export default {
         ).bind(materiel_id, materiel_nom, unite||"unité", quantite, session.uid, destination, beneficiaire||"", motif||"", societeD).run();
         const demandeId = result.meta.last_row_id;
         const demande   = { id: demandeId, materiel_nom, unite, quantite, destination, beneficiaire, motif };
-        const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='chef_projet' AND actif=1 LIMIT 1").first();
+        const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE email='eouedraogo@camusat.com' AND actif=1 LIMIT 1").first();
         if (s1) await mail(s1.email, `[Action requise] Demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeS1(demande, { nom: session.nom, role: session.role }, s1));
         // Notify all gestionnaire_stock so they can start preparing
         const gestionnaires = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1").all();
@@ -885,7 +885,7 @@ export default {
 
         if (DEMANDEURS.includes(session.role) && demande.statut === "rejete" && demande.demandeur_id === session.uid) {
           await env.DB.prepare("UPDATE demandes_sortie SET statut=?, motif_rejet=NULL, valideur_n1_id=NULL, valide_n1_le=NULL, valideur_n2_id=NULL, valide_n2_le=NULL WHERE id=?").bind("en_attente_n1", id).run();
-          const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='chef_projet' AND actif=1 LIMIT 1").first();
+          const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE email='eouedraogo@camusat.com' AND actif=1 LIMIT 1").first();
           if (s1) await mail(s1.email, `[Ressoumission] Demande #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailNouvelleDemandeS1(demande, demandeur, s1));
           return json({ ok: true, message: "Demande resoumise." });
         }
