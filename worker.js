@@ -44,6 +44,8 @@ function getCORS(request) {
   const origin = request?.headers?.get("Origin") || "";
   const isAllowed =
     origin === "https://warehouse.camusatbf.com" ||
+    origin === "https://camusat-warehouse.pages.dev" ||
+    /^https:\/\/[a-z0-9]+\.camusat-warehouse\.pages\.dev$/.test(origin) ||
     /^https?:\/\/localhost(:\d+)?$/.test(origin) ||
     /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(origin);
   return {
