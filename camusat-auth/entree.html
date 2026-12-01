@@ -147,14 +147,14 @@ let selectedSite          = '';
 let selectedRetourBaseId  = '';
 let filteredSitesR        = [];
 
+const _topbarActions = '<a class="btn btn-ghost btn-sm" href="historique.html"><i class="ti ti-history"></i> Historique</a>'
+  + '<button class="btn btn-ghost btn-sm" onclick="openImportModal()"><i class="ti ti-upload"></i> Import fiche</button>'
+  + '<a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Faire une sortie</a>';
+
 document.getElementById('app').innerHTML = `
   ${renderSidebarAuth('entree')}
   <div class="main">
-    ${renderTopbar('Entrée de stock', todayLabel(), `
-      <a class="btn btn-ghost btn-sm" href="historique.html"><i class="ti ti-history"></i> Historique</a>
-      <button class="btn btn-ghost btn-sm" onclick="openImportModal()"><i class="ti ti-upload"></i> Import fiche</button>
-      <a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Faire une sortie</a>
-    `)}
+    ${renderTopbar('Entrée de stock', todayLabel(), _topbarActions)}
     <nav class="tabs">
       <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
       <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
