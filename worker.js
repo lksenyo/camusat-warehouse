@@ -704,6 +704,66 @@ export default {
         }
       }
 
+      // ── POST /api/mouvements/:id/annuler ─────────────
+      if (path.match(/^\/api\/mouvements\/[^/]+\/annuler$/) && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!["admin","gestionnaire_stock"].includes(session.role)) return err("Réservé au gestionnaire de stock.", 403);
+        const mvId = path.split("/")[3];
+        const mv = await env.DB.prepare("SELECT * FROM mouvements WHERE id=?").bind(mvId).first();
+        if (!mv) return err("Mouvement introuvable.");
+        if (mv.statut === "annule") return err("Ce mouvement est déjà annulé.");
+
+        const mat = await env.DB.prepare("SELECT * FROM materiels WHERE id=?").bind(mv.materiel_id).first();
+        if (!mat) return err("Matériel introuvable.");
+
+        // Reverse: sortie→entree, entree→sortie
+        const newType  = mv.type === "sortie" ? "entree" : "sortie";
+        const newQte   = newType === "sortie" ? mat.qte - mv.qte : mat.qte + mv.qte;
+        if (newType === "sortie" && mat.qte < mv.qte) return err(`Stock insuffisant pour annuler : ${mat.qte} disponibles.`);
+        const newRef   = `ANN-${mv.ref || mv.id}`;
+        const nowStr   = new Date().toISOString().replace("T"," ").slice(0,19);
+        const socMvAnn = mv.societe || "camusat";
+
+        const stmts = [];
+        // 1. Update central stock
+        stmts.push(env.DB.prepare("UPDATE materiels SET qte=? WHERE id=?").bind(newQte, mv.materiel_id));
+        // 2. Reverse stock_base if applicable
+        if (mv.base_id) {
+          if (mv.type === "sortie") {
+            // original was sortie (stock_base increased) → decrement stock_base
+            stmts.push(env.DB.prepare(
+              "UPDATE stock_base SET qte=GREATEST(0,qte-?),updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+            ).bind(mv.qte, mv.base_id, mv.materiel_id));
+          } else {
+            // original was entree (stock_base decreased) → increment stock_base
+            stmts.push(env.DB.prepare(
+              "UPDATE stock_base SET qte=qte+?,updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+            ).bind(mv.qte, mv.base_id, mv.materiel_id));
+          }
+        }
+        // 3. Mark original as annulé
+        stmts.push(env.DB.prepare("UPDATE mouvements SET statut='annule' WHERE id=?").bind(mvId));
+        // 4. Insert reverse mouvement
+        stmts.push(env.DB.prepare(
+          `INSERT INTO mouvements
+            (ref,type,date,materiel_id,materiel_nom,qte,responsable,regional_manager,
+             beneficiaire,base_id,destination,bon,motif,observations,statut,societe)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).bind(
+          newRef, newType, nowStr, mv.materiel_id, mv.materiel_nom, mv.qte,
+          session.nom||"", "", "", mv.base_id||"", "", newRef,
+          `Annulation de ${mv.ref||mv.id}`, "", "valide", socMvAnn
+        ));
+
+        try {
+          await env.DB.batch(stmts);
+          return json({ ok: true, ref: newRef, new_qte: newQte, message: "Mouvement annulé." });
+        } catch(e) {
+          return json({ ok: false, error: e.message || String(e) }, 500);
+        }
+      }
+
       // ── GET /api/stock-base ──────────────────────────
       if (path === "/api/stock-base" && method === "GET") {
         const session = await getSession(getToken(request));

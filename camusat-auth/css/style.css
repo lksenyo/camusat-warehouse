@@ -13,7 +13,9 @@
   --bg-card:       rgba(0, 18, 42, 0.7);
   --bg-card-solid: #001228;
   --bg-header:     rgba(0, 12, 30, 0.9);
-  --bg-input:      rgba(0, 18, 48, 0.85);
+  --bg-input:      #001830;
+  --bg-secondary:  #001228;
+  --text:          #e2e8f0;
   --bg-hover:      rgba(255,255,255,.05);
   --bg-row-hover:  rgba(0, 55, 115, 0.18);
   --bg-thead:      rgba(0, 12, 35, 0.95);
@@ -72,6 +74,8 @@
   --bg-card-solid: #ffffff;
   --bg-header:     #ffffff;
   --bg-input:      #ffffff;
+  --bg-secondary:  #f7f9fc;
+  --text:          #1e293b;
   --bg-hover:      #f7f9fc;
   --bg-row-hover:  #eef4ff;
   --bg-thead:      #f7f9fc;
