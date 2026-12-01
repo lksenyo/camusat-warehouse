@@ -293,7 +293,8 @@ function renderSidebarAuth(activePage) {
     ${isDemandeur ? `<a class="sb-item ${activePage==='mes-demandes'?'active':''}" href="mes-demandes.html"><i class="ti ti-clipboard-list"></i> Mes demandes</a>` : ''}
     ${isObservateur ? `<a class="sb-item ${activePage==='observateur'?'active':''}" href="dashboard-observateur.html"><i class="ti ti-eye"></i> Vue globale</a>` : ''}
     ${isSuperviseur || isAdmin ? `<a class="sb-item ${activePage==='validation'?'active':''}" href="validation.html"><i class="ti ti-checks"></i> Validations ${alertes?`<span class="sb-badge">${alertes}</span>`:''}</a>` : ''}
-    ${user?.role === 'gestionnaire_stock' ? `<a class="sb-item ${activePage==='validation'?'active':''}" href="validation.html"><i class="ti ti-package-export"></i> À exécuter</a>` : ''}
+    ${user?.role === 'gestionnaire_stock' ? `<a class="sb-item ${activePage==='validation'?'active':''}" href="validation.html"><i class="ti ti-package-export"></i> À exécuter</a>
+    <a class="sb-item ${activePage==='import-stock'?'active':''}" href="import-stock.html"><i class="ti ti-upload"></i> Import Stock</a>` : ''}
     ${isAdmin ? `
     <div class="sb-section">Admin</div>
     <a class="sb-item ${activePage==='admin'?'active':''}" href="admin.html"><i class="ti ti-users"></i> Utilisateurs</a>

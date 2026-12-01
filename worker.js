@@ -576,7 +576,7 @@ export default {
       // Bulk update materiels.qte — admin only
       if (path === "/api/admin/update-stock" && method === "POST") {
         const session = await getSession(getToken(request));
-        if (!session || session.role !== "admin") return err("Accès refusé — admin uniquement.", 403);
+        if (!session || !['admin','gestionnaire_stock'].includes(session.role)) return err("Accès refusé.", 403);
         const { items } = await request.json(); // [{id, qte}]
         if (!Array.isArray(items) || !items.length) return err("Tableau items vide.");
         const stmts = items
