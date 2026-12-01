@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Historique — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Filters ── */
+.filters-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px; }
+.filter-group { display:flex; flex-direction:column; gap:4px; min-width:130px; }
+.filter-group label { font-size:11px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+.filter-group select, .filter-group input { background:var(--bg-secondary); border:1px solid var(--border);
+  border-radius:8px; padding:7px 10px; color:var(--text); font-size:12.5px; outline:none; }
+.filter-group select:focus, .filter-group input:focus { border-color:var(--red); }
+
+/* ── Summary chips ── */
+.sum-chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.chip { display:inline-flex; align-items:center; gap:5px; background:var(--bg-secondary);
+        border:1px solid var(--border); border-radius:20px; padding:5px 12px;
+        font-size:12px; font-weight:600; color:var(--text-muted); }
+.chip .cv { font-size:15px; font-weight:800; color:var(--text); margin-right:2px; }
+.chip.red   .cv { color:var(--red); }
+.chip.green .cv { color:var(--success); }
+
+/* ── Movements table ── */
+.mv-tbl { width:100%; border-collapse:collapse; }
+.mv-tbl thead tr { background:var(--bg-secondary); }
+.mv-tbl th { padding:9px 14px; font-size:11px; font-weight:600; color:var(--text-muted);
+             text-transform:uppercase; letter-spacing:.4px; border-bottom:1px solid var(--border);
+             white-space:nowrap; cursor:pointer; user-select:none; }
+.mv-tbl th:hover { color:var(--text); }
+.mv-tbl td { padding:10px 14px; border-bottom:1px solid rgba(255,255,255,.04);
+             font-size:12.5px; color:var(--text); vertical-align:middle; }
+.mv-tbl tr:hover td { background:rgba(255,255,255,.02); }
+
+.badge-type { display:inline-flex; align-items:center; gap:4px; padding:3px 10px;
+              border-radius:20px; font-size:11px; font-weight:700; letter-spacing:.3px; }
+.badge-type.sortie { background:rgba(230,57,36,.15);  color:var(--red); }
+.badge-type.entree { background:rgba(34,197,94,.15);  color:var(--success); }
+.badge-type.ajustement { background:rgba(79,142,247,.15); color:#4f8ef7; }
+
+.qty-cell { font-weight:800; }
+.qty-out { color:var(--red); }
+.qty-in  { color:var(--success); }
+
+/* ── Pagination ── */
+.pagination { display:flex; align-items:center; gap:6px; justify-content:center; padding:16px 0 4px; }
+.pg-btn { background:var(--bg-secondary); border:1px solid var(--border); color:var(--text);
+          border-radius:8px; padding:6px 12px; font-size:12px; cursor:pointer; transition:all .15s; }
+.pg-btn:hover:not(:disabled) { border-color:var(--red); color:var(--red); }
+.pg-btn:disabled { opacity:.3; cursor:not-allowed; }
+.pg-btn.active   { background:var(--red); border-color:var(--red); color:#fff; }
+.pg-info { font-size:12px; color:var(--text-muted); padding:0 8px; }
+
+/* ── Export button ── */
+.btn-export { display:inline-flex; align-items:center; gap:6px; background:var(--bg-secondary);
+              border:1px solid var(--border); color:var(--text); border-radius:8px;
+              padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer;
+              text-decoration:none; transition:all .15s; }
+.btn-export:hover { border-color:var(--success); color:var(--success); }
+
+/* Sortable arrow */
+.sort-arrow { font-size:10px; margin-left:3px; opacity:.4; }
+.sort-arrow.active { opacity:1; color:var(--red); }
+
+/* Detail modal */
+.detail-row td { padding:6px 10px; font-size:12.5px; }
+.detail-row { background:rgba(255,255,255,.02) !important; }
+.dt-label  { color:var(--text-muted); width:160px; }
+.dt-value  { color:var(--text); font-weight:500; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem('camusat_token');
+const _user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!_token || !_user) { window.location.href = 'login.html'; }
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('historique')}
+  <div class="main">
+    ${renderTopbar('Historique des mouvements', '', `
+      <button class="btn-export" id="btn-export" onclick="exportCSV()">
+        <i class="ti ti-file-spreadsheet"></i> Exporter CSV
+      </button>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab active"><i class="ti ti-history"></i> Historique</a>
+      <a class="tab" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+      <a class="tab" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée</a>
+      <a class="tab" href="stats.html"><i class="ti ti-chart-bar"></i> Statistiques</a>
+    </nav>
+    <main class="content">
+      <!-- Filtres -->
+      <div class="card fade-in" style="margin-bottom:14px;">
+        <div class="card-body" style="padding:16px 20px 14px;">
+          <div class="filters-bar">
+            <div class="filter-group" style="flex:2;min-width:180px;">
+              <label>Recherche</label>
+              <input type="text" id="f-search" placeholder="Matériel, bénéficiaire, responsable…" oninput="applyFilters()">
+            </div>
+            <div class="filter-group">
+              <label>Type</label>
+              <select id="f-type" onchange="applyFilters()">
+                <option value="">Tous</option>
+                <option value="sortie">Sortie</option>
+                <option value="entree">Entrée</option>
+                <option value="ajustement">Ajustement</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Matériel</label>
+              <select id="f-mat" onchange="applyFilters()">
+                <option value="">Tous</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Base</label>
+              <select id="f-base" onchange="applyFilters()">
+                <option value="">Toutes</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>Du</label>
+              <input type="date" id="f-date-start" onchange="applyFilters()">
+            </div>
+            <div class="filter-group">
+              <label>Au</label>
+              <input type="date" id="f-date-end" onchange="applyFilters()">
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:6px;">
+              <button class="btn btn-ghost btn-sm" onclick="resetFilters()"><i class="ti ti-x"></i> Reset</button>
+            </div>
+          </div>
+
+          <!-- Résumé -->
+          <div class="sum-chips" id="sum-chips">
+            <div class="chip"><span class="cv">—</span> mouvements</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tableau -->
+      <div class="card fade-in">
+        <div class="card-body" style="padding:0;">
+          <div id="tbl-wrap" style="overflow-x:auto;">
+            <table class="mv-tbl" id="mv-tbl">
+              <thead>
+                <tr>
+                  <th onclick="sortBy('date')" title="Trier par date">Date <span class="sort-arrow" id="sa-date">▼</span></th>
+                  <th onclick="sortBy('type')" title="Trier par type">Type <span class="sort-arrow" id="sa-type">▼</span></th>
+                  <th onclick="sortBy('materiel_nom')">Matériel <span class="sort-arrow" id="sa-materiel_nom">▼</span></th>
+                  <th onclick="sortBy('qte')">Qté <span class="sort-arrow" id="sa-qte">▼</span></th>
+                  <th onclick="sortBy('responsable')">Responsable <span class="sort-arrow" id="sa-responsable">▼</span></th>
+                  <th>Bénéficiaire</th>
+                  <th>Destination / Prov.</th>
+                  <th>Motif</th>
+                  <th>Bon N°</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="mv-tbody">
+                <tr><td colspan="10" style="text-align:center;padding:40px;color:var(--text-muted);">
+                  <i class="ti ti-loader-2" style="font-size:24px;animation:spin 1s linear infinite;"></i>
+                  <br>Chargement…
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" id="pagination"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+// State
+let allMvs    = [];
+let filtered  = [];
+let sortField = 'date';
+let sortDir   = -1; // -1 = desc
+let page      = 1;
+const PAGE_SIZE = 25;
+
+let allMats  = [];
+let allBases = [];
+
+async function init() {
+  const headers = { Authorization: `Bearer ${_token}` };
+  const [rm, rmat, rbases] = await Promise.all([
+    fetch(`${API}/api/mouvements?limit=2000&societe=${getSociete()}`, { headers }),
+    fetch(`${API}/api/materiels?societe=${getSociete()}`,              { headers }),
+    fetch(`${API}/api/bases`,                  { headers }),
+  ]);
+  const [dm, dmat, dbases] = await Promise.all([rm.json(), rmat.json(), rbases.json()]);
+
+  if (dm.ok)    allMvs   = dm.mouvements || [];
+  if (dmat.ok)  allMats  = dmat.materiels || [];
+  if (dbases.ok) allBases = dbases.bases || [];
+
+  // Populate selects
+  const selMat = document.getElementById('f-mat');
+  const matNames = [...new Set(allMvs.map(m=>m.materiel_nom).filter(Boolean))].sort();
+  selMat.innerHTML = '<option value="">Tous</option>' + matNames.map(n=>`<option value="${n}">${n}</option>`).join('');
+
+  const selBase = document.getElementById('f-base');
+  selBase.innerHTML = '<option value="">Toutes</option>' + allBases.map(b=>`<option value="${b.id}">${b.nom}</option>`).join('');
+
+  // Paramètre URL éventuel
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('type'))  document.getElementById('f-type').value = params.get('type');
+  if (params.get('mat'))   document.getElementById('f-mat').value  = params.get('mat');
+
+  applyFilters();
+}
+
+function applyFilters() {
+  const q     = document.getElementById('f-search').value.toLowerCase();
+  const type  = document.getElementById('f-type').value;
+  const mat   = document.getElementById('f-mat').value;
+  const base  = document.getElementById('f-base').value;
+  const ds    = document.getElementById('f-date-start').value;
+  const de    = document.getElementById('f-date-end').value;
+
+  filtered = allMvs.filter(mv => {
+    if (type && mv.type !== type) return false;
+    if (mat  && mv.materiel_nom !== mat) return false;
+    if (base && String(mv.base_id) !== String(base)) return false;
+    if (ds && mv.date && mv.date.slice(0,10) < ds) return false;
+    if (de && mv.date && mv.date.slice(0,10) > de) return false;
+    if (q) {
+      const hay = [mv.materiel_nom, mv.responsable, mv.beneficiaire, mv.destination, mv.motif, mv.bon].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  filtered.sort((a,b) => {
+    let va = a[sortField]||'', vb = b[sortField]||'';
+    if (sortField === 'qte') { va=Number(va); vb=Number(vb); }
+    if (va < vb) return -1 * sortDir;
+    if (va > vb) return  1 * sortDir;
+    return 0;
+  });
+
+  updateSummary();
+  page = 1;
+  renderTable();
+}
+
+function updateSummary() {
+  const total   = filtered.length;
+  const sorties = filtered.filter(m=>m.type==='sortie').reduce((s,m)=>s+Number(m.qte),0);
+  const entrees = filtered.filter(m=>m.type==='entree').reduce((s,m)=>s+Number(m.qte),0);
+  document.getElementById('sum-chips').innerHTML = `
+    <div class="chip"><span class="cv">${total}</span> mouvement${total>1?'s':''}</div>
+    <div class="chip red"><span class="cv">${sorties}</span> unités sorties</div>
+    <div class="chip green"><span class="cv">${entrees}</span> unités reçues</div>`;
+}
+
+function renderTable() {
+  const start = (page-1)*PAGE_SIZE;
+  const rows  = filtered.slice(start, start+PAGE_SIZE);
+  const tbody = document.getElementById('mv-tbody');
+
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state" style="padding:40px;">
+      <i class="ti ti-search" style="font-size:40px;opacity:.3;"></i>
+      <p>Aucun mouvement trouvé</p>
+    </div></td></tr>`;
+    document.getElementById('pagination').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = rows.map((mv,i) => {
+    const out = mv.type==='sortie';
+    const d   = mv.date ? new Date(mv.date.replace(' ','T')) : null;
+    const ds  = d ? d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'})
+                    +' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}) : '—';
+    return `
+      <tr class="mv-main-row" data-idx="${start+i}">
+        <td style="white-space:nowrap;font-size:12px;color:var(--text-muted);">${ds}</td>
+        <td><span class="badge-type ${mv.type||''}">${mv.type==='sortie'?'↑ Sortie':mv.type==='entree'?'↓ Entrée':'⟳ Ajust.'}</span></td>
+        <td style="font-weight:600;">${mv.materiel_nom||'—'}</td>
+        <td class="qty-cell ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</td>
+        <td>${mv.responsable||'—'}</td>
+        <td>${mv.beneficiaire||'—'}</td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${mv.destination||''}">${mv.destination||'—'}</td>
+        <td style="color:var(--text-muted);font-size:12px;">${mv.motif||'—'}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${mv.bon||'—'}</td>
+        <td>
+          <button class="btn btn-ghost btn-xs" onclick="toggleDetail(${start+i})" title="Détail">
+            <i class="ti ti-chevron-down" id="chev-${start+i}"></i>
+          </button>
+        </td>
+      </tr>
+      <tr class="detail-row" id="detail-${start+i}" style="display:none;">
+        <td colspan="10">
+          <table style="width:100%;">
+            ${mv.base_id    ? `<tr class="detail-row"><td class="dt-label">Base</td><td class="dt-value">${mv.base_nom||mv.base_id}</td></tr>` : ''}
+            ${mv.observations ? `<tr class="detail-row"><td class="dt-label">Observations</td><td class="dt-value">${mv.observations}</td></tr>` : ''}
+            ${mv.regional_manager ? `<tr class="detail-row"><td class="dt-label">Régional Manager</td><td class="dt-value">${mv.regional_manager}</td></tr>` : ''}
+            <tr class="detail-row"><td class="dt-label">ID mouvement</td><td class="dt-value" style="color:var(--text-muted);font-size:11px;">#${mv.id}</td></tr>
+          </table>
+        </td>
+      </tr>`;
+  }).join('');
+
+  renderPagination();
+}
+
+function toggleDetail(idx) {
+  const el   = document.getElementById(`detail-${idx}`);
+  const chev = document.getElementById(`chev-${idx}`);
+  const open = el.style.display === 'none';
+  el.style.display  = open ? 'table-row' : 'none';
+  chev.className = `ti ${open ? 'ti-chevron-up' : 'ti-chevron-down'}`;
+}
+
+function renderPagination() {
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  if (totalPages <= 1) { document.getElementById('pagination').innerHTML=''; return; }
+  let html = '';
+  html += `<button class="pg-btn" onclick="goPage(${page-1})" ${page<=1?'disabled':''}>← Préc.</button>`;
+  const range = Array.from({length:totalPages},(_,i)=>i+1)
+    .filter(p=>p===1||p===totalPages||Math.abs(p-page)<=2);
+  let prev = 0;
+  for (const p of range) {
+    if (prev && p-prev>1) html += `<span class="pg-info">…</span>`;
+    html += `<button class="pg-btn ${p===page?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    prev = p;
+  }
+  html += `<button class="pg-btn" onclick="goPage(${page+1})" ${page>=totalPages?'disabled':''}>Suiv. →</button>`;
+  html += `<span class="pg-info">${((page-1)*PAGE_SIZE)+1}–${Math.min(page*PAGE_SIZE,filtered.length)} / ${filtered.length}</span>`;
+  document.getElementById('pagination').innerHTML = html;
+}
+
+function goPage(p) {
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  if (p < 1 || p > totalPages) return;
+  page = p;
+  renderTable();
+  document.querySelector('.content').scrollTo({top:0,behavior:'smooth'});
+}
+
+function sortBy(field) {
+  if (sortField === field) { sortDir *= -1; }
+  else { sortField = field; sortDir = -1; }
+  document.querySelectorAll('.sort-arrow').forEach(el=>el.classList.remove('active'));
+  const el = document.getElementById(`sa-${field}`);
+  if (el) { el.classList.add('active'); el.textContent = sortDir===-1?'▼':'▲'; }
+  filtered.sort((a,b) => {
+    let va=a[field]||'', vb=b[field]||'';
+    if (field==='qte'){va=Number(va);vb=Number(vb);}
+    if (va<vb) return -1*sortDir;
+    if (va>vb) return  1*sortDir;
+    return 0;
+  });
+  page = 1;
+  renderTable();
+}
+
+function resetFilters() {
+  document.getElementById('f-search').value    = '';
+  document.getElementById('f-type').value      = '';
+  document.getElementById('f-mat').value       = '';
+  document.getElementById('f-base').value      = '';
+  document.getElementById('f-date-start').value= '';
+  document.getElementById('f-date-end').value  = '';
+  applyFilters();
+}
+
+function exportCSV() {
+  const cols = ['ID','Date','Type','Matériel','Quantité','Responsable','Bénéficiaire','Destination','Motif','Bon N°','Base','Observations'];
+  const rows = filtered.map(mv => [
+    mv.id,
+    mv.date||'',
+    mv.type||'',
+    mv.materiel_nom||'',
+    mv.qte,
+    mv.responsable||'',
+    mv.beneficiaire||'',
+    mv.destination||'',
+    mv.motif||'',
+    mv.bon||'',
+    mv.base_nom||mv.base_id||'',
+    mv.observations||'',
+  ].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));
+
+  const csv  = '﻿' + [cols.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const ds   = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `historique_mouvements_${ds}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Export CSV téléchargé', 'success');
+}
+
+// Set initial sort arrow
+document.getElementById('sa-date')?.classList.add('active');
+
+init();
+</script>
+</body>
+</html>

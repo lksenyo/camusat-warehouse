@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bénéficiaires — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<!-- Modal renommer -->
+<div class="modal-overlay" id="modal-ben">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Renommer le bénéficiaire</h3>
+      <button class="modal-close" onclick="closeModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Nom original</label>
+          <input class="form-input" id="b-code" readonly style="background:var(--bg-hover);color:var(--text-muted);">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nom affiché <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="b-nom" placeholder="Ex: Entreprise ABC Sarl">
+          <div class="form-hint">Ce nom sera affiché dans les formulaires de sortie</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-blue" onclick="saveBeneficiaire()"><i class="ti ti-check"></i> Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const token = localStorage.getItem('camusat_token');
+const user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!token || !user) window.location.href = 'login.html';
+if (user?.role !== 'admin') window.location.href = 'index.html';
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+let beneficiaires = [];
+let editId = null;
+let searchQ = '';
+let currentPage = 1;
+const PER_PAGE = 15;
+
+// Noms renommés stockés en localStorage (par ID)
+function getSavedNames() {
+  try { return JSON.parse(localStorage.getItem('camusat_beneficiaires') || '[]'); }
+  catch(e) { return []; }
+}
+
+function persistNames() {
+  const toSave = beneficiaires
+    .filter(b => b.nom !== b.code)
+    .map(b => ({ id: b.id, nom: b.nom }));
+  localStorage.setItem('camusat_beneficiaires', JSON.stringify(toSave));
+}
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('beneficiaires')}
+  <div class="main">
+    <div class="stripe"></div>
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">Gestion des bénéficiaires</div>
+        <div class="topbar-sub">${todayLabel()} · Administrateur</div>
+      </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
+        <button class="btn-icon" onclick="resetAllNames()" title="Réinitialiser tous les noms"><i class="ti ti-refresh"></i></button>
+        <button class="btn-icon" onclick="logout()" title="Déconnexion"><i class="ti ti-logout"></i></button>
+      </div>
+    </header>
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="admin.html"><i class="ti ti-users"></i> Utilisateurs</a>
+      <a class="tab active"><i class="ti ti-friends"></i> Bénéficiaires</a>
+    </nav>
+    <main class="content">
+
+      <!-- Stats -->
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-icon blue"><i class="ti ti-friends"></i></div>
+          <div>
+            <div class="kpi-val" id="kpi-total">—</div>
+            <div class="kpi-lbl">Total bénéficiaires</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon green"><i class="ti ti-pencil-check"></i></div>
+          <div>
+            <div class="kpi-val" id="kpi-renamed">—</div>
+            <div class="kpi-lbl">Renommés</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon orange"><i class="ti ti-tag"></i></div>
+          <div>
+            <div class="kpi-val" id="kpi-original">—</div>
+            <div class="kpi-lbl">Nom original</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="overflow:visible;">
+        <div class="tbl-toolbar">
+          <input class="tbl-search" placeholder="Rechercher un bénéficiaire…" oninput="searchQ=this.value;currentPage=1;renderTable()">
+          <span id="rename-count" style="font-size:12px;color:var(--text-muted);white-space:nowrap;"></span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Nom original</th>
+              <th>Nom affiché</th>
+              <th>Statut</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body"><tr><td colspan="4" class="no-results"><i class="ti ti-loader"></i> Chargement…</td></tr></tbody>
+        </table>
+        <div class="pagination" id="pagination-ben"></div>
+      </div>
+    </main>
+  </div>
+`;
+
+function getFiltered() {
+  const q = searchQ.toLowerCase();
+  if (!q) return beneficiaires;
+  return beneficiaires.filter(b =>
+    b.nom.toLowerCase().includes(q) || b.code.toLowerCase().includes(q)
+  );
+}
+
+function updateKPIs() {
+  const total   = beneficiaires.length;
+  const renamed = beneficiaires.filter(b => b.nom !== b.code).length;
+  document.getElementById('kpi-total').textContent   = total;
+  document.getElementById('kpi-renamed').textContent = renamed;
+  document.getElementById('kpi-original').textContent = total - renamed;
+}
+
+function renderTable() {
+  const filtered = getFiltered();
+  const total    = filtered.length;
+  const pages    = Math.ceil(total / PER_PAGE) || 1;
+  if (currentPage > pages) currentPage = 1;
+  const slice    = filtered.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
+  const renamed  = beneficiaires.filter(b => b.nom !== b.code).length;
+  document.getElementById('rename-count').textContent =
+    `${renamed} renommé(s) sur ${beneficiaires.length}`;
+
+  const tbody = document.getElementById('tbl-body');
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="4" class="no-results"><i class="ti ti-search"></i>Aucun bénéficiaire trouvé</td></tr>`;
+    document.getElementById('pagination-ben').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = slice.map(b => {
+    const isRenamed = b.nom !== b.code;
+    return `<tr>
+      <td><span style="font-family:monospace;font-size:11px;background:var(--border);padding:2px 8px;border-radius:4px;color:var(--text-secondary)">${escHtml(b.code)}</span></td>
+      <td>
+        <div style="font-weight:${isRenamed?'600':'400'};color:${isRenamed?'var(--gray-900)':'var(--text-muted)'};">
+          ${escHtml(b.nom)}
+        </div>
+      </td>
+      <td>
+        ${isRenamed
+          ? `<span class="badge badge-valide">✓ Renommé</span>`
+          : `<span style="font-size:11px;color:var(--text-muted);">Nom original</span>`}
+      </td>
+      <td>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-ghost btn-sm" onclick="openModal('${b.id}')"><i class="ti ti-edit"></i> Renommer</button>
+          ${isRenamed ? `<button class="btn btn-sm" style="background:var(--border);color:var(--text-secondary);border-color:var(--border-input);" onclick="resetNom('${b.id}')" title="Réinitialiser"><i class="ti ti-refresh"></i></button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  document.getElementById('pagination-ben').innerHTML = `
+    <div class="pagination-info">${(currentPage-1)*PER_PAGE+1}–${Math.min(currentPage*PER_PAGE,total)} sur ${total}</div>
+    <div class="pagination-btns">
+      <button class="page-btn" onclick="changePage(${currentPage-1})" ${currentPage===1?'disabled':''}><i class="ti ti-chevron-left" style="font-size:14px"></i></button>
+      ${Array.from({length:pages},(_,i)=>`<button class="page-btn ${i+1===currentPage?'active':''}" onclick="changePage(${i+1})">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="changePage(${currentPage+1})" ${currentPage===pages?'disabled':''}><i class="ti ti-chevron-right" style="font-size:14px"></i></button>
+    </div>
+  `;
+}
+
+function changePage(p) {
+  const pages = Math.ceil(getFiltered().length / PER_PAGE) || 1;
+  if (p < 1 || p > pages) return;
+  currentPage = p;
+  renderTable();
+  window.scrollTo(0, 0);
+}
+
+function openModal(id) {
+  editId = id;
+  const b = beneficiaires.find(x => x.id === id);
+  if (!b) return;
+  document.getElementById('b-code').value = b.code;
+  document.getElementById('b-nom').value  = b.nom;
+  document.getElementById('modal-ben').classList.add('open');
+  setTimeout(() => document.getElementById('b-nom').focus(), 100);
+}
+
+function closeModal() {
+  document.getElementById('modal-ben').classList.remove('open');
+  editId = null;
+}
+
+function saveBeneficiaire() {
+  const nom = document.getElementById('b-nom').value.trim();
+  if (!nom) { showToast('Veuillez entrer un nom.', 'error'); return; }
+  const b = beneficiaires.find(x => x.id === editId);
+  if (b) { b.nom = nom; }
+  persistNames();
+  updateKPIs();
+  showToast('Bénéficiaire renommé avec succès.', 'success');
+  closeModal();
+  renderTable();
+}
+
+function resetNom(id) {
+  const b = beneficiaires.find(x => x.id === id);
+  if (!b) return;
+  if (!confirm(`Réinitialiser "${b.nom}" vers "${b.code}" ?`)) return;
+  b.nom = b.code;
+  persistNames();
+  updateKPIs();
+  showToast('Nom réinitialisé.', 'warning');
+  renderTable();
+}
+
+function resetAllNames() {
+  if (!confirm('Réinitialiser TOUS les noms vers les noms originaux ?')) return;
+  beneficiaires.forEach(b => b.nom = b.code);
+  persistNames();
+  updateKPIs();
+  showToast('Tous les noms réinitialisés.', 'warning');
+  renderTable();
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function logout() {
+  fetch(`${API}/api/logout`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }
+  });
+  localStorage.removeItem('camusat_token');
+  localStorage.removeItem('camusat_user');
+  window.location.href = 'login.html';
+}
+
+// Fermer modal sur clic extérieur
+document.getElementById('modal-ben').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Chargement initial depuis l'API
+async function init() {
+  try {
+    const res = await fetch(`${API}/api/techniciens`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (res.status === 401) { window.location.href = 'login.html'; return; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    const savedNames = getSavedNames();
+    beneficiaires = (data.techniciens || []).map(t => {
+      const saved = savedNames.find(s => s.id === t.id);
+      return {
+        id:   t.id,
+        code: t.nom,                          // nom original = référence
+        nom:  saved ? saved.nom : t.nom       // nom affiché (peut être renommé)
+      };
+    });
+
+    updateKPIs();
+    renderTable();
+  } catch(e) {
+    document.getElementById('tbl-body').innerHTML =
+      `<tr><td colspan="4" class="no-results"><i class="ti ti-alert-circle"></i> Erreur de chargement : ${e.message}</td></tr>`;
+  }
+}
+
+init();
+</script>
+</body>
+</html>

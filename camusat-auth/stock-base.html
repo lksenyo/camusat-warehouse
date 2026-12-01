@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock Base — Camusat BF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Base tabs ── */
+.base-tabs { display:flex; gap:6px; flex-wrap:nowrap; padding:16px 20px 0; overflow-x:auto; overflow-y:visible; scrollbar-width:none; -ms-overflow-style:none; }
+.base-tabs::-webkit-scrollbar { display:none; }
+.base-tab  { display:flex; align-items:center; gap:6px; padding:8px 16px; border-radius:20px;
+             background:var(--bg-secondary); border:1px solid var(--border); cursor:pointer;
+             font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;
+             transition:all .15s; }
+.base-tab:hover  { border-color:var(--red); color:var(--text); }
+.base-tab.active { background:var(--red); border-color:var(--red); color:#fff; }
+.base-tab .bt-count { background:rgba(255,255,255,.2); border-radius:10px;
+                      padding:1px 7px; font-size:10px; font-weight:800; }
+.base-tab:not(.active) .bt-count { background:rgba(255,255,255,.08); color:var(--text-muted); }
+
+/* ── KPI cards ── */
+.kpi-row { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.kpi-sm  { flex:1; min-width:160px; background:var(--bg-secondary); border:1px solid var(--border);
+           border-radius:10px; padding:14px 16px; }
+.kpi-sm .kv  { font-size:24px; font-weight:800; color:var(--text); letter-spacing:-1px; }
+.kpi-sm .kl  { font-size:11px; color:var(--text-muted); font-weight:500; margin-top:4px; }
+.kpi-sm.blue .kv { color:#4f8ef7; }
+.kpi-sm.green .kv { color:var(--success); }
+.kpi-sm.orange .kv { color:#f59e0b; }
+
+/* ── Matériels grid ── */
+.mat-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; }
+.mat-card { background:var(--bg-secondary); border:1px solid var(--border); border-radius:10px;
+            padding:14px 16px; transition:all .15s; position:relative; overflow:hidden; }
+.mat-card:hover { border-color:rgba(230,57,36,.4); transform:translateY(-1px); box-shadow:0 4px 16px rgba(0,0,0,.25); }
+.mat-card.zero  { opacity:.55; }
+.mat-card .mc-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+.mat-card .mc-nom { font-size:13px; font-weight:700; color:var(--text); line-height:1.3; flex:1; min-width:0; }
+.mat-card .mc-ref { font-size:10px; color:var(--text-muted); margin-top:2px; }
+.mat-card .mc-qty { font-size:22px; font-weight:900; letter-spacing:-1px; flex-shrink:0; margin-left:8px; }
+.mat-card .mc-qty.ok   { color:var(--success); }
+.mat-card .mc-qty.warn { color:#f59e0b; }
+.mat-card .mc-qty.zero { color:var(--text-muted); }
+.mat-card .mc-unite { font-size:11px; font-weight:600; color:var(--text-muted); }
+.mc-bar  { height:4px; background:rgba(255,255,255,.08); border-radius:2px; overflow:hidden; margin-top:8px; }
+.mc-fill { height:100%; border-radius:2px; transition:width .8s ease; }
+.mc-fill.ok   { background:var(--success); }
+.mc-fill.warn { background:#f59e0b; }
+.mc-fill.zero { background:var(--red); }
+.mc-sites { font-size:11px; color:var(--text-muted); margin-top:6px; display:flex; gap:4px; flex-wrap:wrap; }
+.mc-site-tag { background:rgba(255,255,255,.06); border-radius:4px; padding:2px 6px; }
+
+/* ── Search / filter ── */
+.sb-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+.sb-search  { flex:1; min-width:180px; background:var(--bg-secondary); border:1px solid var(--border);
+              border-radius:8px; padding:8px 12px; color:var(--text); font-size:12.5px; outline:none; }
+.sb-search:focus { border-color:var(--red); }
+.sort-btn   { background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px;
+              padding:8px 12px; color:var(--text-muted); font-size:12px; cursor:pointer; transition:all .15s; }
+.sort-btn:hover,.sort-btn.active { border-color:var(--red); color:var(--red); }
+
+/* ── Movements panel ── */
+.mv-item { display:flex; align-items:center; gap:10px; padding:9px 16px;
+           border-bottom:1px solid rgba(255,255,255,.04); }
+.mv-item:last-child { border-bottom:none; }
+.mv-ico  { width:28px; height:28px; border-radius:8px; display:flex; align-items:center;
+           justify-content:center; font-size:13px; flex-shrink:0; }
+.mv-ico.out { background:rgba(230,57,36,.15); color:var(--red); }
+.mv-ico.in  { background:rgba(34,197,94,.15);  color:var(--success); }
+.mv-info { flex:1; min-width:0; }
+.mv-nom  { font-size:12px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mv-sub  { font-size:10.5px; color:var(--text-muted); }
+.mv-qval { font-size:13px; font-weight:800; flex-shrink:0; }
+
+/* ── Empty base ── */
+.base-empty { display:flex; flex-direction:column; align-items:center; justify-content:center;
+              padding:60px 20px; gap:12px; }
+.base-empty i { font-size:56px; color:var(--text-muted); opacity:.2; }
+.base-empty p { color:var(--text-muted); font-size:14px; margin:0; }
+
+/* ── Skel ── */
+.skel { background:linear-gradient(90deg,rgba(255,255,255,.05) 25%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.05) 75%);
+        background-size:200% 100%; animation:skel-shine 1.4s infinite; border-radius:6px; }
+@keyframes skel-shine { to { background-position:-200% 0; } }
+
+.view-toggle { display:flex; gap:0; background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+.vt-btn { background:transparent; border:none; padding:7px 12px; cursor:pointer; color:var(--text-muted); font-size:15px; transition:all .15s; }
+.vt-btn.active { background:var(--red); color:#fff; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem('camusat_token');
+const _user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!_token || !_user) { window.location.href = 'login.html'; }
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('stock-base')}
+  <div class="main">
+    ${renderTopbar('Stock Base', 'Matériels déployés par base terrain', `
+      <a class="btn btn-ghost btn-sm" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+      <a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Nouvelle sortie</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab active"><i class="ti ti-building-store"></i> Stock Base</a>
+      <a class="tab" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+    </nav>
+
+    <!-- Onglets bases -->
+    <div class="base-tabs" id="base-tabs">
+      <div class="skel" style="height:34px;width:120px;border-radius:20px;"></div>
+      <div class="skel" style="height:34px;width:100px;border-radius:20px;"></div>
+      <div class="skel" style="height:34px;width:140px;border-radius:20px;"></div>
+    </div>
+
+    <main class="content">
+      <!-- KPIs base sélectionnée -->
+      <div class="kpi-row" id="kpi-row">
+        <div class="skel" style="height:72px;flex:1;min-width:160px;border-radius:10px;"></div>
+        <div class="skel" style="height:72px;flex:1;min-width:160px;border-radius:10px;"></div>
+        <div class="skel" style="height:72px;flex:1;min-width:160px;border-radius:10px;"></div>
+        <div class="skel" style="height:72px;flex:1;min-width:160px;border-radius:10px;"></div>
+      </div>
+
+      <div class="row2" style="align-items:start;gap:14px;">
+        <!-- Panneau principal matériels -->
+        <div>
+          <div class="sb-toolbar">
+            <input class="sb-search" id="mat-search" placeholder="🔍 Filtrer les matériels…" oninput="renderMats()">
+            <div class="view-toggle">
+              <button class="vt-btn active" id="vt-grid" onclick="setView('grid')" title="Grille"><i class="ti ti-layout-grid"></i></button>
+              <button class="vt-btn" id="vt-list" onclick="setView('list')" title="Liste"><i class="ti ti-list"></i></button>
+            </div>
+            <button class="sort-btn" id="sort-qty" onclick="toggleSort()" title="Trier par quantité">
+              <i class="ti ti-sort-descending"></i>
+            </button>
+            <a class="btn btn-ghost btn-sm" id="btn-sortie-base" href="sortie.html">
+              <i class="ti ti-arrow-up-circle"></i> Sortie pour cette base
+            </a>
+          </div>
+          <div id="mat-container">
+            <div class="mat-grid" id="mat-grid">
+              ${[1,2,3,4,5,6].map(()=>`<div class="skel" style="height:100px;border-radius:10px;"></div>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Panneau latéral : mouvements récents -->
+        <div style="min-width:280px;max-width:340px;display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div class="card-head">
+              <h3><i class="ti ti-history" style="color:var(--red)"></i> Derniers mouvements</h3>
+              <a id="hist-link" class="card-link" href="historique.html">Tout voir →</a>
+            </div>
+            <div id="mv-panel" style="max-height:340px;overflow-y:auto;">
+              ${[1,2,3].map(()=>`
+                <div style="display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.04);">
+                  <div class="skel" style="width:28px;height:28px;border-radius:8px;flex-shrink:0;"></div>
+                  <div style="flex:1;"><div class="skel" style="height:12px;width:80%;margin-bottom:5px;"></div><div class="skel" style="height:10px;width:55%;"></div></div>
+                </div>`).join('')}
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3><i class="ti ti-info-circle"></i> À propos de cette base</h3></div>
+            <div id="base-info" style="padding:14px 16px;font-size:13px;color:var(--text-muted);">
+              Sélectionnez une base.
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+// État
+let allBases     = [];
+let currentBase  = null;
+let baseStock    = {};   // base_id → [{materiel_nom, qte, unite, ...}]
+let baseMvs      = {};   // base_id → [mouvements]
+let viewMode     = 'grid';
+let sortDesc     = true;
+
+// Lire base depuis URL
+const initBase = new URLSearchParams(window.location.search).get('base');
+
+async function init() {
+  const headers = { Authorization: `Bearer ${_token}` };
+
+  try {
+    const resBases = await fetch(`${API}/api/bases`, { headers });
+    if (resBases.status === 401) { window.location.href = 'login.html'; return; }
+    const dBases = await resBases.json();
+
+    if (!dBases.ok || !dBases.bases || !dBases.bases.length) {
+      document.getElementById('base-tabs').innerHTML = `
+        <div style="padding:12px 0;color:var(--text-muted);font-size:13px;display:flex;align-items:center;gap:10px;">
+          <i class="ti ti-alert-circle" style="color:var(--red)"></i>
+          Aucune base disponible.
+          <button class="btn btn-ghost btn-sm" onclick="init()"><i class="ti ti-refresh"></i> Réessayer</button>
+        </div>`;
+      return;
+    }
+
+    allBases = dBases.bases;
+    renderBaseTabs();
+
+    const defaultBase = initBase ? allBases.find(b => String(b.id) === String(initBase)) : allBases[0];
+    if (defaultBase) selectBase(defaultBase);
+
+  } catch(e) {
+    console.error('Erreur chargement bases:', e);
+    document.getElementById('base-tabs').innerHTML = `
+      <div style="padding:12px 0;color:var(--text-muted);font-size:13px;display:flex;align-items:center;gap:10px;">
+        <i class="ti ti-wifi-off" style="color:var(--red)"></i>
+        Erreur de connexion.
+        <button class="btn btn-ghost btn-sm" onclick="init()"><i class="ti ti-refresh"></i> Réessayer</button>
+      </div>`;
+  }
+}
+
+function renderBaseTabs() {
+  const tabsEl = document.getElementById('base-tabs');
+  tabsEl.innerHTML = allBases.map(b => {
+    const count = baseStock[b.id] ? baseStock[b.id].filter(s=>s.qte>0).length : '';
+    return `<div class="base-tab ${currentBase?.id===b.id?'active':''}" onclick="selectBase(${JSON.stringify(b).replace(/"/g,'&quot;')})">
+      <i class="ti ti-map-pin" style="font-size:13px;"></i>
+      ${b.nom}
+      ${count !== '' ? `<span class="bt-count">${count}</span>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function selectBase(base) {
+  currentBase = base;
+  renderBaseTabs();
+
+  // Update liens
+  document.getElementById('btn-sortie-base').href = `sortie.html?base=${base.id}`;
+  document.getElementById('hist-link').href = `historique.html?base=${base.id}`;
+
+  // Info base
+  document.getElementById('base-info').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <div style="display:flex;justify-content:space-between;"><span>Base ID</span><strong style="color:var(--text);">#${base.id}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Nom</span><strong style="color:var(--text);">${base.nom}</strong></div>
+      ${base.region ? `<div style="display:flex;justify-content:space-between;"><span>Région</span><strong style="color:var(--text);">${base.region}</strong></div>` : ''}
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+        <a href="sortie.html?base=${base.id}" class="btn btn-red btn-sm" style="width:100%;justify-content:center;">
+          <i class="ti ti-arrow-up-circle"></i> Sortie pour ${base.nom}
+        </a>
+      </div>
+    </div>`;
+
+  const headers = { Authorization: `Bearer ${_token}` };
+
+  // Charger stock + mouvements en parallèle
+  const [rStock, rMvs] = await Promise.all([
+    fetch(`${API}/api/stock-base?base=${base.id}&societe=${getSociete()}`, { headers }),
+    fetch(`${API}/api/mouvements?base=${base.id}&limit=20&societe=${getSociete()}`, { headers }),
+  ]);
+  const [dStock, dMvs] = await Promise.all([rStock.json(), rMvs.json()]);
+
+  baseStock[base.id] = dStock.ok ? dStock.stock : [];
+  baseMvs[base.id]   = dMvs.ok  ? dMvs.mouvements : [];
+
+  renderKPIs();
+  renderMats();
+  renderMvs();
+  renderBaseTabs(); // update counts
+}
+
+function renderKPIs() {
+  if (!currentBase) return;
+  const stock = baseStock[currentBase.id] || [];
+  const total = stock.length;
+  const nonZero = stock.filter(s=>s.qte>0).length;
+  const totalUnits = stock.reduce((s,m)=>s+Number(m.qte),0);
+  const mvs = baseMvs[currentBase.id] || [];
+  const sorties30 = mvs.filter(m=>m.type==='sortie').length;
+
+  const fv = v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'k' : String(v);
+
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi-sm">
+      <div class="kv">${total}</div>
+      <div class="kl">Types de matériels</div>
+    </div>
+    <div class="kpi-sm green">
+      <div class="kv">${nonZero}</div>
+      <div class="kl">Avec stock > 0</div>
+    </div>
+    <div class="kpi-sm blue">
+      <div class="kv">${fv(totalUnits)}</div>
+      <div class="kl">Unités totales déployées</div>
+    </div>
+    <div class="kpi-sm orange">
+      <div class="kv">${sorties30}</div>
+      <div class="kl">Mouvements récents</div>
+    </div>`;
+}
+
+function renderMats() {
+  if (!currentBase) return;
+  let stock = [...(baseStock[currentBase.id] || [])];
+  const q = document.getElementById('mat-search').value.toLowerCase();
+
+  if (q) stock = stock.filter(s => s.materiel_nom.toLowerCase().includes(q));
+
+  // Sort
+  stock.sort((a,b) => sortDesc ? b.qte - a.qte : a.qte - b.qte);
+
+  const container = document.getElementById('mat-container');
+
+  if (!stock.length) {
+    container.innerHTML = `<div class="base-empty">
+      <i class="ti ti-building-store"></i>
+      <p>${q ? 'Aucun résultat pour "'+q+'"' : 'Aucun matériel enregistré pour cette base'}</p>
+      <a href="sortie.html?base=${currentBase.id}" class="btn btn-red btn-sm" style="margin-top:8px;">
+        <i class="ti ti-plus"></i> Enregistrer une sortie vers cette base
+      </a>
+    </div>`;
+    return;
+  }
+
+  const maxQte = Math.max(...stock.map(s=>s.qte), 1);
+
+  if (viewMode === 'grid') {
+    container.innerHTML = `<div class="mat-grid">${stock.map(s => matCard(s, maxQte)).join('')}</div>`;
+  } else {
+    container.innerHTML = `
+      <div class="card" style="overflow:hidden;">
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:var(--bg-secondary);">
+              <th style="padding:9px 14px;font-size:11px;font-weight:600;color:var(--text-muted);text-align:left;text-transform:uppercase;">Matériel</th>
+              <th style="padding:9px 14px;font-size:11px;font-weight:600;color:var(--text-muted);text-align:right;text-transform:uppercase;">Qté</th>
+              <th style="padding:9px 14px;font-size:11px;font-weight:600;color:var(--text-muted);text-align:left;text-transform:uppercase;">Unité</th>
+              <th style="padding:9px 14px;font-size:11px;font-weight:600;color:var(--text-muted);text-align:left;text-transform:uppercase;">Mis à jour</th>
+            </tr>
+          </thead>
+          <tbody>${stock.map(s => {
+            const lvl = s.qte === 0 ? 'zero' : 'ok';
+            const d   = s.updated_at ? new Date(s.updated_at.replace(' ','T')).toLocaleDateString('fr-FR') : '—';
+            return `<tr style="border-bottom:1px solid rgba(255,255,255,.04);">
+              <td style="padding:10px 14px;font-size:13px;font-weight:600;color:var(--text);">${s.materiel_nom}</td>
+              <td style="padding:10px 14px;font-size:15px;font-weight:900;text-align:right;color:${s.qte>0?'var(--success)':'var(--text-muted)'};">${s.qte}</td>
+              <td style="padding:10px 14px;font-size:12px;color:var(--text-muted);">${s.unite||'U'}</td>
+              <td style="padding:10px 14px;font-size:12px;color:var(--text-muted);">${d}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+}
+
+function matCard(s, maxQte) {
+  const pct  = maxQte > 0 ? Math.round((s.qte / maxQte) * 100) : 0;
+  const lvl  = s.qte === 0 ? 'zero' : s.qte <= 2 ? 'warn' : 'ok';
+  return `
+    <div class="mat-card ${s.qte===0?'zero':''}">
+      <div class="mc-top">
+        <div style="flex:1;min-width:0;">
+          <div class="mc-nom">${s.materiel_nom}</div>
+          <div class="mc-ref">${s.ref||s.materiel_id||'—'}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;margin-left:8px;">
+          <div class="mc-qty ${lvl}">${s.qte}</div>
+          <div class="mc-unite">${s.unite||'U'}</div>
+        </div>
+      </div>
+      <div class="mc-bar"><div class="mc-fill ${lvl}" style="width:${pct}%"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:10.5px;color:var(--text-muted);">
+        <span>${s.updated_at ? 'Mis à jour ' + new Date(s.updated_at.replace(' ','T')).toLocaleDateString('fr-FR') : ''}</span>
+        <span style="color:${s.qte===0?'var(--red)':s.qte<=2?'#f59e0b':'var(--text-muted)'};">
+          ${s.qte===0?'⚠ Épuisé':s.qte<=2?'⚠ Stock faible':''}
+        </span>
+      </div>
+    </div>`;
+}
+
+function renderMvs() {
+  if (!currentBase) return;
+  const mvs = baseMvs[currentBase.id] || [];
+  const el  = document.getElementById('mv-panel');
+  if (!mvs.length) {
+    el.innerHTML = `<div class="empty-state" style="padding:30px;"><p>Aucun mouvement pour cette base</p></div>`;
+    return;
+  }
+  el.innerHTML = mvs.map(mv => {
+    const out = mv.type === 'sortie';
+    const d   = mv.date ? new Date(mv.date.replace(' ','T')).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}) : '—';
+    return `<div class="mv-item">
+      <div class="mv-ico ${out?'out':'in'}"><i class="ti ${out?'ti-arrow-up-circle':'ti-arrow-down-circle'}"></i></div>
+      <div class="mv-info">
+        <div class="mv-nom">${mv.materiel_nom||'—'}</div>
+        <div class="mv-sub">${d} · ${mv.beneficiaire||mv.responsable||'—'}</div>
+      </div>
+      <div class="mv-qval ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</div>
+    </div>`;
+  }).join('');
+}
+
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById('vt-grid').classList.toggle('active', mode==='grid');
+  document.getElementById('vt-list').classList.toggle('active', mode==='list');
+  renderMats();
+}
+
+function toggleSort() {
+  sortDesc = !sortDesc;
+  document.getElementById('sort-qty').innerHTML = sortDesc
+    ? '<i class="ti ti-sort-descending"></i>'
+    : '<i class="ti ti-sort-ascending"></i>';
+  renderMats();
+}
+
+init();
+</script>
+</body>
+</html>

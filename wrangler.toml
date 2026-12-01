@@ -1,0 +1,8 @@
+name = "camusat-api"
+main = "worker.js"
+compatibility_date = "2026-08-14"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "camusat-stock-db"
+database_id = "7732b618-809f-4ef5-9154-a860d838356e"

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion des droits — Camusat BF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Toggle switch ── */
+.toggle-wrap { display:flex; flex-direction:column; align-items:center; gap:5px; }
+.toggle      { position:relative; display:inline-block; width:40px; height:22px; }
+.toggle input{ opacity:0; width:0; height:0; }
+.slider      { position:absolute; inset:0; background:#3a3f4a; border-radius:22px;
+               cursor:pointer; transition:.25s; }
+.slider:before{ position:absolute; content:''; height:16px; width:16px;
+                left:3px; bottom:3px; background:#fff; border-radius:50%; transition:.25s; }
+input:checked + .slider            { background:var(--success); }
+input:checked + .slider:before     { transform:translateX(18px); }
+input:disabled + .slider           { opacity:.45; cursor:not-allowed; }
+.toggle-label { font-size:10px; color:var(--text-muted); text-align:center; max-width:60px;
+                line-height:1.2; }
+
+/* ── Users table ── */
+.perms-table { width:100%; border-collapse:collapse; }
+.perms-table thead tr { background:var(--bg-secondary); }
+.perms-table th { padding:10px 14px; font-size:11px; font-weight:600; color:var(--text-muted);
+                  text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid var(--border);
+                  white-space:nowrap; }
+.perms-table th.perm-col { text-align:center; min-width:80px; }
+.perms-table td { padding:10px 14px; border-bottom:1px solid rgba(255,255,255,.04);
+                  vertical-align:middle; }
+.perms-table td.perm-col { text-align:center; }
+.perms-table tr:hover td { background:rgba(255,255,255,.02); }
+.perms-table tr.saving td { opacity:.6; pointer-events:none; }
+
+.user-cell   { display:flex; align-items:center; gap:10px; }
+.u-avatar    { width:34px; height:34px; border-radius:50%; background:var(--red);
+               display:flex; align-items:center; justify-content:center;
+               font-size:13px; font-weight:700; color:#fff; flex-shrink:0; }
+.u-nom       { font-weight:600; font-size:13px; color:var(--text); }
+.u-role      { font-size:11px; color:var(--text-muted); }
+
+.badge-admin { background:rgba(230,57,36,.15); color:var(--red);
+               border:1px solid rgba(230,57,36,.3); border-radius:4px;
+               padding:2px 8px; font-size:10px; font-weight:700;
+               letter-spacing:.5px; }
+
+/* ── All-toggle header button ── */
+.all-btn { background:transparent; border:none; cursor:pointer;
+           font-size:11px; color:var(--text-muted); display:flex; flex-direction:column;
+           align-items:center; gap:3px; padding:4px; border-radius:6px; }
+.all-btn:hover { color:var(--text); background:rgba(255,255,255,.05); }
+
+/* ── Quick filter ── */
+.filter-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.filter-input { flex:1; min-width:180px; background:var(--bg-secondary);
+                border:1px solid var(--border); border-radius:8px;
+                padding:8px 12px; color:var(--text); font-size:13px; outline:none; }
+.filter-input:focus { border-color:var(--red); }
+
+/* ── Saving indicator ── */
+.save-indicator { display:inline-flex; align-items:center; gap:6px; font-size:12px;
+                  color:var(--success); opacity:0; transition:opacity .3s; }
+.save-indicator.show { opacity:1; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem('camusat_token');
+const _user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!_token || !_user || _user.role !== 'admin') {
+  window.location.href = _token ? 'index.html' : 'login.html';
+}
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+// Définitions des permissions (ordre d'affichage)
+const PERMS = [
+  { key: 'sortie',     label: 'Sortie',     icon: 'ti-arrow-up-circle'   },
+  { key: 'entree',     label: 'Entrée',     icon: 'ti-arrow-down-circle' },
+  { key: 'historique', label: 'Historique', icon: 'ti-history'           },
+  { key: 'stock_base', label: 'Stock Base', icon: 'ti-building-store'    },
+  { key: 'materiels',  label: 'Matériels',  icon: 'ti-box'               },
+  { key: 'demandes',   label: 'Demandes',   icon: 'ti-clipboard-list'    },
+];
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('admin')}
+  <div class="main">
+    ${renderTopbar('Gestion des droits utilisateurs', '', `
+      <span class="save-indicator" id="save-indicator"><i class="ti ti-check"></i> Enregistré</span>
+      <a class="btn btn-ghost btn-sm" href="admin.html"><i class="ti ti-users"></i> Gestion utilisateurs</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="admin.html"><i class="ti ti-users"></i> Utilisateurs</a>
+      <a class="tab active"><i class="ti ti-shield-check"></i> Droits</a>
+    </nav>
+    <main class="content">
+      <div class="card fade-in">
+        <div class="card-head">
+          <div>
+            <h3><i class="ti ti-shield-check" style="color:var(--red)"></i> Permissions par utilisateur</h3>
+            <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">
+              L'administrateur a toujours accès à tout. Les modifications sont sauvegardées automatiquement.
+            </p>
+          </div>
+        </div>
+        <div class="card-body" style="padding:16px 20px;">
+          <div class="filter-bar" style="margin-bottom:16px;">
+            <input class="filter-input" id="f-search" placeholder="🔍 Filtrer par nom ou rôle…" oninput="filterUsers()">
+            <select class="form-select" style="width:auto;min-width:160px;" id="f-role" onchange="filterUsers()">
+              <option value="">Tous les rôles</option>
+            </select>
+          </div>
+          <div id="table-wrap">
+            <div class="empty-state" style="padding:40px;"><p>Chargement…</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Légende -->
+      <div class="card fade-in" style="margin-top:14px;">
+        <div class="card-head"><h3><i class="ti ti-info-circle"></i> Légende des permissions</h3></div>
+        <div class="card-body" style="padding:12px 20px 16px;">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            ${PERMS.map(p => `
+              <div style="display:flex;align-items:center;gap:8px;background:var(--bg-secondary);
+                          border-radius:8px;padding:8px 12px;border:1px solid var(--border);">
+                <i class="ti ${p.icon}" style="color:var(--red);font-size:16px;"></i>
+                <div>
+                  <div style="font-size:12px;font-weight:600;">${p.label}</div>
+                  <div style="font-size:11px;color:var(--text-muted);">${permDesc(p.key)}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+function permDesc(key) {
+  const d = {
+    sortie:     'Créer des bons de sortie',
+    entree:     'Enregistrer des réceptions',
+    historique: 'Consulter l\'historique des mouvements',
+    stock_base: 'Voir le stock des bases terrain',
+    materiels:  'Modifier la fiche des matériels',
+    demandes:   'Soumettre des demandes de matériel',
+  };
+  return d[key] || key;
+}
+
+let allUsers = [];
+let displayUsers = [];
+
+async function loadUsers() {
+  const res  = await fetch(`${API}/api/utilisateurs`, {
+    headers: { 'Authorization': `Bearer ${_token}` }
+  });
+  const data = await res.json();
+  if (!data.ok) { showToast('Erreur chargement utilisateurs', 'error'); return; }
+  allUsers = data.utilisateurs.map(u => ({
+    ...u,
+    permissions: JSON.parse(u.permissions || '[]'),
+  }));
+
+  // Remplir filtre rôle
+  const roles = [...new Set(allUsers.map(u => u.role))].sort();
+  const selRole = document.getElementById('f-role');
+  selRole.innerHTML = '<option value="">Tous les rôles</option>' +
+    roles.map(r => `<option value="${r}">${roleLabel(r)}</option>`).join('');
+
+  filterUsers();
+}
+
+function roleLabel(r) {
+  const labels = {
+    admin:'Administrateur', gestionnaire_stock:'Gestionnaire de Stock',
+    chef_projet:'Chef Projet ESCO', directeur_operations:'Directeur des Opérations',
+    fme:'FME', regional_manager:'Régional Manager', backoffice:'Backoffice',
+    responsable_visibilite:'Responsable Visibilité', superviseur_esco:'Superviseur ESCO',
+    observateur:'Observateur', pm_cm:'PM/CM Planner', rollout_manager:'Rollout Manager',
+  };
+  return labels[r] || r;
+}
+
+function filterUsers() {
+  const q    = document.getElementById('f-search').value.toLowerCase();
+  const role = document.getElementById('f-role').value;
+  displayUsers = allUsers.filter(u => {
+    const matchText = !q || u.nom.toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q) || roleLabel(u.role).toLowerCase().includes(q);
+    const matchRole = !role || u.role === role;
+    return matchText && matchRole;
+  });
+  renderTable();
+}
+
+function renderTable() {
+  const wrap = document.getElementById('table-wrap');
+  if (!displayUsers.length) {
+    wrap.innerHTML = '<div class="empty-state" style="padding:40px;"><i class="ti ti-users-off" style="font-size:40px;opacity:.3;"></i><p>Aucun utilisateur trouvé</p></div>';
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div style="overflow-x:auto;">
+    <table class="perms-table" id="perms-tbl">
+      <thead>
+        <tr>
+          <th>Utilisateur</th>
+          ${PERMS.map(p => `
+            <th class="perm-col">
+              <button class="all-btn" onclick="toggleAll('${p.key}')" title="Tout activer/désactiver">
+                <i class="ti ${p.icon}" style="font-size:15px;color:var(--red);"></i>
+                ${p.label}
+              </button>
+            </th>`).join('')}
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${displayUsers.map(u => renderUserRow(u)).join('')}
+      </tbody>
+    </table>
+    </div>`;
+}
+
+function renderUserRow(u) {
+  const isAdmin = u.role === 'admin';
+  const initials = u.nom.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase();
+  const allPerms = !u.permissions.length; // liste vide = tous les droits (legacy)
+  return `
+    <tr id="row-${u.id}">
+      <td>
+        <div class="user-cell">
+          <div class="u-avatar">${initials}</div>
+          <div>
+            <div class="u-nom">${u.nom} ${isAdmin ? '<span class="badge-admin">ADMIN</span>' : ''}</div>
+            <div class="u-role">${roleLabel(u.role)} · ${u.email||''}</div>
+          </div>
+        </div>
+      </td>
+      ${PERMS.map(p => {
+        const checked = isAdmin || allPerms || u.permissions.includes(p.key);
+        return `<td class="perm-col">
+          <label class="toggle" title="${p.label}">
+            <input type="checkbox" ${checked?'checked':''} ${isAdmin?'disabled':''}
+              onchange="onToggle('${u.id}','${p.key}',this.checked)">
+            <span class="slider"></span>
+          </label>
+        </td>`;
+      }).join('')}
+      <td>
+        <button class="btn btn-ghost btn-xs" onclick="grantAll('${u.id}')" ${isAdmin?'disabled':''} title="Tout accorder">
+          <i class="ti ti-check-all"></i>
+        </button>
+        <button class="btn btn-ghost btn-xs" style="margin-left:4px;" onclick="revokeAll('${u.id}')" ${isAdmin?'disabled':''} title="Tout révoquer">
+          <i class="ti ti-x"></i>
+        </button>
+      </td>
+    </tr>`;
+}
+
+// Basculer une permission pour un utilisateur
+function onToggle(userId, perm, checked) {
+  const u = allUsers.find(u => u.id == userId);
+  if (!u) return;
+
+  // Si c'était "legacy" (liste vide = tout), initialiser avec tout
+  if (!u.permissions.length) {
+    u.permissions = PERMS.map(p => p.key);
+  }
+
+  if (checked) {
+    if (!u.permissions.includes(perm)) u.permissions.push(perm);
+  } else {
+    u.permissions = u.permissions.filter(p => p !== perm);
+  }
+  savePermissions(userId, u.permissions);
+}
+
+// Tout accorder
+function grantAll(userId) {
+  const u = allUsers.find(u => u.id == userId);
+  if (!u) return;
+  u.permissions = PERMS.map(p => p.key);
+  savePermissions(userId, u.permissions, () => renderTable());
+}
+
+// Tout révoquer
+function revokeAll(userId) {
+  if (!confirm('Révoquer tous les droits de cet utilisateur ?')) return;
+  const u = allUsers.find(u => u.id == userId);
+  if (!u) return;
+  u.permissions = [];
+  savePermissions(userId, u.permissions, () => renderTable());
+}
+
+// Basculer une colonne entière (toggle permission pour tous)
+function toggleAll(perm) {
+  const nonAdmins = displayUsers.filter(u => u.role !== 'admin');
+  const allHave   = nonAdmins.every(u => !u.permissions.length || u.permissions.includes(perm));
+  const promises  = [];
+  for (const u of nonAdmins) {
+    if (!u.permissions.length) u.permissions = PERMS.map(p => p.key);
+    if (allHave) {
+      u.permissions = u.permissions.filter(p => p !== perm);
+    } else {
+      if (!u.permissions.includes(perm)) u.permissions.push(perm);
+    }
+    promises.push(savePermissions(u.id, u.permissions, null, true));
+  }
+  Promise.all(promises).then(() => { renderTable(); showSaved(); });
+}
+
+let saveTimer;
+async function savePermissions(userId, permissions, callback, silent = false) {
+  const row = document.getElementById(`row-${userId}`);
+  if (row) row.classList.add('saving');
+  try {
+    const res = await fetch(`${API}/api/utilisateurs/${userId}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+      body: JSON.stringify({ permissions }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      if (!silent) showSaved();
+      if (callback) callback();
+    } else {
+      showToast('Erreur: ' + (data.error || 'Sauvegarde échouée'), 'error');
+    }
+  } catch(e) {
+    showToast('Erreur réseau', 'error');
+  }
+  if (row) row.classList.remove('saving');
+}
+
+function showSaved() {
+  const el = document.getElementById('save-indicator');
+  if (!el) return;
+  el.classList.add('show');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+loadUsers();
+</script>
+</body>
+</html>

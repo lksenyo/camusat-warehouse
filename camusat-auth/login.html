@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connexion — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.particle  { position: absolute; width: 2px; height: 2px; background: rgba(255,255,255,.25); border-radius: 50%; animation: float linear infinite; }
+@keyframes float { 0%{transform:translateY(100vh) rotate(0deg);opacity:0} 10%{opacity:1} 90%{opacity:.4} 100%{transform:translateY(-100px) rotate(720deg);opacity:0} }
+.login-grid { display: grid; grid-template-columns: 1fr 420px; gap: 0; min-height: 100vh; width: 100%; position: relative; z-index: 1; max-width: 900px; margin: auto; }
+.login-left { display: flex; flex-direction: column; justify-content: center; padding: 40px 50px; }
+.login-left-logo { margin-bottom: 40px; }
+.login-left-logo img { height: 52px;  }
+.login-tagline { font-size: 36px; font-weight: 800; color: white; line-height: 1.2; margin-bottom: 16px; letter-spacing: -.5px; }
+.login-tagline span { color: var(--red); }
+.login-desc { font-size: 14px; color: rgba(255,255,255,.45); line-height: 1.7; max-width: 340px; }
+.login-features { margin-top: 36px; display: flex; flex-direction: column; gap: 14px; }
+.login-feature { display: flex; align-items: center; gap: 12px; }
+.login-feature-icon { width: 36px; height: 36px; border-radius: 9px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.login-feature-icon i { font-size: 17px; color: rgba(255,255,255,.6); }
+.login-feature-text { font-size: 13px; color: rgba(255,255,255,.5); }
+.login-right { display: flex; flex-direction: column; justify-content: center; padding: 40px 0 40px 32px; }
+.lc { background: rgba(0,16,46,.78); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 36px; backdrop-filter: blur(24px); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+.lc h2  { font-size: 20px; font-weight: 800; color: white; margin-bottom: 5px; }
+.lc .sub { font-size: 13px; color: rgba(255,255,255,.36); margin-bottom: 28px; }
+.lc .form-group { margin-bottom: 14px; }
+.lc-footer { text-align: center; margin-top: 20px; color: rgba(255,255,255,.2); font-size: 11px; }
+.lc-divider { height: 1px; background: rgba(255,255,255,.07); margin: 0 0 20px; }
+.btn-login { width: 100%; justify-content: center; padding: 12px 20px; font-size: 14px; border-radius: 12px; background: linear-gradient(135deg, var(--red), #c01519); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(227,30,36,.35); transition: all .2s; }
+.btn-login:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(227,30,36,.5); }
+.btn-login.loading { opacity: .7; cursor: wait; }
+.pw-strength { height: 3px; border-radius: 2px; background: var(--border-input); margin-top: 6px; overflow: hidden; display: none; }
+@media (max-width: 768px) { .login-grid { grid-template-columns: 1fr; } .login-left { display: none; } .login-right { padding: 24px; justify-content: center; min-height: 100vh; } }
+</style>
+</head>
+<body>
+<div class="login-page">
+  <!-- Particules décoratives -->
+  <div class="particles" id="particles"></div>
+
+  <div class="login-grid">
+    <!-- Gauche : présentation -->
+    <div class="login-left">
+      <div class="login-left-logo">
+        <img src="assets/camusat-logo.png" alt="Camusat BF">
+      </div>
+      <div class="login-tagline">
+        Gestion de stock
+      </div>
+      <p class="login-desc">
+        Plateforme centralisée pour le suivi des entrées et sorties de matériels du magasin ESCO — Burkina Faso.
+      </p>
+      <div class="login-features">
+        <div class="login-feature">
+          <div class="login-feature-icon"><i class="ti ti-package"></i></div>
+          <div class="login-feature-text">433 matériels suivis en temps réel</div>
+        </div>
+        <div class="login-feature">
+          <div class="login-feature-icon"><i class="ti ti-checks"></i></div>
+          <div class="login-feature-text">Flux de validation S1 → S2 → Exécution</div>
+        </div>
+        <div class="login-feature">
+          <div class="login-feature-icon"><i class="ti ti-mail"></i></div>
+          <div class="login-feature-text">Notifications email automatiques</div>
+        </div>
+        <div class="login-feature">
+          <div class="login-feature-icon"><i class="ti ti-users"></i></div>
+          <div class="login-feature-text">12 rôles d'accès configurables</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Droite : formulaire -->
+    <div class="login-right">
+      <div class="lc">
+        <h2>Connexion</h2>
+        <p class="sub">Accédez à votre espace de gestion</p>
+        <div class="lc-divider"></div>
+
+        <div class="login-error" id="login-error">
+          <i class="ti ti-alert-circle"></i>
+          <span id="login-error-msg">Email ou mot de passe incorrect.</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="color:rgba(255,255,255,.5);">Adresse email</label>
+          <div class="login-input-wrap">
+            <i class="ti ti-mail icon"></i>
+            <input class="form-input" type="email" id="email" placeholder="votre@camusat.com" autocomplete="email" onkeydown="if(event.key==='Enter')login()">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:22px;">
+          <label class="form-label" style="color:rgba(255,255,255,.5);">Mot de passe</label>
+          <div class="login-input-wrap">
+            <i class="ti ti-lock icon"></i>
+            <input class="form-input" type="password" id="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+            <button class="toggle-pw" onclick="togglePw()" id="pw-eye" type="button">
+              <i class="ti ti-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button class="btn-login" onclick="login()" id="btn-login">
+          <i class="ti ti-login"></i>
+          Se connecter
+        </button>
+
+        <div class="lc-footer" style="margin-top:18px;">
+          <img src="https://flagcdn.com/w20/bf.png" alt="BF" style="height:11px;border-radius:2px;vertical-align:middle;margin-right:5px;">
+          Camusat Burkina Faso · Stock Magasin ESCO
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+
+
+// Rediriger si déjà connecté — vérifie que la session est TOUJOURS valide côté serveur
+(async function checkExistingSession() {
+  const token   = localStorage.getItem('camusat_token');
+  const userStr = localStorage.getItem('camusat_user');
+  if (!token || !userStr) return;  // pas de token → rester sur login
+
+  try {
+    const res = await fetch(`${API_URL}/api/me`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    // IMPORTANT : vérifier que le token n'a pas changé pendant l'await
+    // (race condition si l'utilisateur s'est connecté pendant l'appel réseau)
+    const currentToken = localStorage.getItem('camusat_token');
+    if (currentToken !== token) return;  // un nouveau login a eu lieu → ne rien faire
+
+    if (res.ok) {
+      // Session encore valide → rediriger vers sélection société
+      window.location.href = 'company-select.html';
+    } else {
+      // Session expirée → vider le localStorage et rester sur login
+      localStorage.removeItem('camusat_token');
+      localStorage.removeItem('camusat_user');
+    }
+  } catch(e) {
+    // Erreur réseau → ne pas bloquer, laisser l'utilisateur se connecter
+  }
+})().catch(() => {});
+// .catch vide = supprime "Uncaught (in promise) NetworkError" si la page navigue
+// pendant que le fetch /api/me est en cours
+
+// Génération particules
+(function() {
+  const p = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const d = document.createElement('div');
+    d.className = 'particle';
+    d.style.cssText = `left:${Math.random()*100}%;animation-duration:${8+Math.random()*14}s;animation-delay:${Math.random()*8}s;width:${1+Math.random()*2}px;height:${1+Math.random()*2}px;opacity:${.1+Math.random()*.25}`;
+    p.appendChild(d);
+  }
+})();
+
+function togglePw() {
+  const inp = document.getElementById('password');
+  const ico = document.querySelector('#pw-eye i');
+  if (inp.type === 'password') { inp.type = 'text'; ico.className = 'ti ti-eye-off'; }
+  else { inp.type = 'password'; ico.className = 'ti ti-eye'; }
+}
+
+function getRedirect(role) {
+  const map = {
+    admin: 'admin.html',
+    gestionnaire_stock: 'index.html',
+    chef_projet: 'validation.html',
+    directeur_operations: 'validation.html',
+    observateur: 'dashboard-observateur.html',
+  };
+  return map[role] || 'mes-demandes.html';
+}
+
+async function login() {
+  const email = document.getElementById('email').value.trim();
+  const pass  = document.getElementById('password').value;
+  const btn   = document.getElementById('btn-login');
+  const err   = document.getElementById('login-error');
+
+  err.classList.remove('show');
+  if (!email || !pass) {
+    document.getElementById('login-error-msg').textContent = 'Veuillez remplir tous les champs.';
+    err.classList.add('show'); return;
+  }
+
+  btn.classList.add('loading');
+  btn.innerHTML = '<i class="ti ti-loader-2 spinning"></i> Connexion…';
+
+  try {
+    const res  = await fetch(`${API_URL}/api/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, mot_de_passe: pass }),
+    });
+    const data = await res.json();
+
+    if (data.ok) {
+      localStorage.setItem('camusat_token',    data.token);
+      localStorage.setItem('camusat_user',     JSON.stringify(data.user));
+      localStorage.setItem('camusat_login_at', String(Date.now())); // utilisé par startSessionWatcher()
+      btn.innerHTML = '<i class="ti ti-check"></i> Connecté !';
+      setTimeout(() => { window.location.href = 'company-select.html'; }, 600);
+    } else {
+      document.getElementById('login-error-msg').textContent = data.error || 'Email ou mot de passe incorrect.';
+      err.classList.add('show');
+      btn.classList.remove('loading');
+      btn.innerHTML = '<i class="ti ti-login"></i> Se connecter';
+    }
+  } catch(e) {
+    document.getElementById('login-error-msg').textContent = 'Erreur réseau. Vérifiez votre connexion.';
+    err.classList.add('show');
+    btn.classList.remove('loading');
+    btn.innerHTML = '<i class="ti ti-login"></i> Se connecter';
+  }
+}
+</script>
+</body>
+</html>

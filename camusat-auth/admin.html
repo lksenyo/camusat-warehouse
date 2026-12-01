@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administration — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const _token = localStorage.getItem('camusat_token');
+const _user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!_token || !_user) window.location.href = 'login.html';
+if (_user?.role !== 'admin') window.location.href = 'index.html';
+
+const ROLE_LABELS = {
+  admin:                   'Administrateur',
+  gestionnaire_stock:      'Gestionnaire de Stock',
+  chef_projet:             'Chef Projet ESCO (S1)',
+  directeur_operations:    'Directeur des Opérations (S2)',
+  fme:                     'FME',
+  regional_manager:        'Régional Manager',
+  backoffice:              'Backoffice',
+  responsable_visibilite:  'Responsable Visibilité',
+  superviseur_esco:        'Superviseur ESCO',
+};
+
+let editId = null;
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('admin')}
+  <div class="main">
+    <div class="stripe"></div>
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">Administration</div>
+        <div class="topbar-sub">${todayLabel()} · Administrateur</div>
+      </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
+        <span style="font-size:12px;color:var(--text-muted);margin-right:8px;">${_user.nom}</span>
+        <button class="btn btn-blue" onclick="openUserModal()"><i class="ti ti-plus"></i> Ajouter utilisateur</button>
+        <button class="btn-icon" onclick="logout()" title="Déconnexion"><i class="ti ti-logout"></i></button>
+      </div>
+    </header>
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab active"><i class="ti ti-users"></i> Utilisateurs</a>
+      <a class="tab" href="validation.html"><i class="ti ti-checks"></i> Validations</a>
+    </nav>
+    <main class="content">
+      <div class="page-header">
+        <div class="page-header-left">
+          <h2>Gestion des utilisateurs</h2>
+          <p id="count-label">Chargement…</p>
+        </div>
+      </div>
+
+      <!-- Stats rôles -->
+      <div class="kpi-row" id="kpi-row"></div>
+
+      <div class="card" style="overflow:visible;">
+        <div class="tbl-toolbar" style="border-radius:var(--radius) var(--radius) 0 0;overflow:hidden;">
+          <input class="tbl-search" placeholder="Rechercher un utilisateur…" oninput="filterTable(this.value)">
+          <select class="tbl-select" onchange="filterRole(this.value)">
+            <option value="all">Tous les rôles</option>
+            <option value="gestionnaire_stock">Gestionnaire de Stock</option>
+            <option value="chef_projet">Chef Projet ESCO</option>
+            <option value="directeur_operations">Directeur des Opérations</option>
+            <option value="admin">Administrateur</option>
+          </select>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Utilisateur</th>
+              <th>Email</th>
+              <th>Rôle</th>
+              <th>Statut</th>
+              <th>Créé le</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body">
+            <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted);">Chargement…</td></tr>
+          </tbody>
+        </table>
+        <div class="pagination" id="pagination-admin"></div>
+      </div>
+    </main>
+  </div>
+`;
+
+let allUsers = [];
+let currentPage = 1;
+const PER_PAGE = 10;
+
+async function loadUsers() {
+  try {
+    const res = await fetch(`${API}/api/utilisateurs`, {
+      headers: { Authorization: `Bearer ${_token}` }
+    });
+    if (res.status === 401) { logout(); return; }
+    const data = await res.json();
+    if (!data.ok) { logout(); return; }
+    allUsers = data.utilisateurs;
+    renderTable(allUsers);
+
+    // KPIs
+    const roles = ['gestionnaire_stock','chef_projet','directeur_operations','admin'];
+    const icons = { gestionnaire_stock:'ti-package', chef_projet:'ti-briefcase', directeur_operations:'ti-crown', admin:'ti-shield' };
+    document.getElementById('kpi-row').innerHTML = roles.map(r => `
+      <div class="kpi">
+        <div class="kpi-icon blue"><i class="ti ${icons[r]}"></i></div>
+        <div>
+          <div class="kpi-val">${allUsers.filter(u => u.role === r).length}</div>
+          <div class="kpi-lbl">${ROLE_LABELS[r]}</div>
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('count-label').textContent = `${allUsers.length} utilisateur(s) · ${allUsers.filter(u=>u.actif).length} actif(s)`;
+  } catch(e) { console.error(e); }
+}
+
+let filteredUsers = [];
+
+function renderTable(users) {
+  filteredUsers = users;
+  const total = users.length;
+  const pages = Math.ceil(total / PER_PAGE) || 1;
+  if (currentPage > pages) currentPage = 1;
+  const slice = users.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
+
+  const tbody = document.getElementById('tbl-body');
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="no-results"><i class="ti ti-search"></i>Aucun utilisateur trouvé</td></tr>`;
+    document.getElementById('pagination-admin').innerHTML = '';
+    return;
+  }
+  tbody.innerHTML = slice.map(u => `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="av ${u.actif ? 'av-blue' : ''}" style="flex-shrink:0;${!u.actif ? 'background:var(--border);color:var(--text-muted)' : ''}">${u.nom.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}</div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:var(--gray-900);">${u.nom}</div>
+            <div style="font-size:10.5px;color:var(--text-muted);">#${u.id}</div>
+          </div>
+        </div>
+      </td>
+      <td style="font-size:12px;">${u.email}</td>
+      <td><span style="font-size:11px;color:var(--blue);background:var(--blue-light);padding:3px 9px;border-radius:20px;font-weight:600;">${ROLE_LABELS[u.role] || u.role}</span></td>
+      <td><span class="badge ${u.actif ? 'badge-valide' : 'badge-annule'}">${u.actif ? 'Actif' : 'Désactivé'}</span></td>
+      <td class="ref-date">${fmtShort(u.cree_le)}</td>
+      <td>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-ghost btn-sm" onclick="openUserModal(${u.id})"><i class="ti ti-edit"></i></button>
+          ${u.id !== _user.id ? `<button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border-color:var(--red-mid);" onclick="toggleActif(${u.id}, ${u.actif})"><i class="ti ti-${u.actif ? 'user-off' : 'user-check'}"></i></button>` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+
+  // Pagination
+  document.getElementById('pagination-admin').innerHTML = `
+    <div class="pagination-info">${(currentPage-1)*PER_PAGE+1}–${Math.min(currentPage*PER_PAGE,total)} sur ${total}</div>
+    <div class="pagination-btns">
+      <button class="page-btn" onclick="changePage(${currentPage-1})" ${currentPage===1?'disabled':''}><i class="ti ti-chevron-left" style="font-size:13px"></i></button>
+      ${Array.from({length:pages},(_,i)=>`<button class="page-btn ${i+1===currentPage?'active':''}" onclick="changePage(${i+1})">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="changePage(${currentPage+1})" ${currentPage===pages?'disabled':''}><i class="ti ti-chevron-right" style="font-size:13px"></i></button>
+    </div>
+  `;
+}
+
+function changePage(p) {
+  const pages = Math.ceil(filteredUsers.length / PER_PAGE) || 1;
+  if (p < 1 || p > pages) return;
+  currentPage = p;
+  renderTable(filteredUsers);
+}
+
+function filterTable(q) {
+  currentPage = 1;
+  const filtered = allUsers.filter(u => u.nom.toLowerCase().includes(q.toLowerCase()) || u.email.toLowerCase().includes(q.toLowerCase()));
+  renderTable(filtered);
+}
+
+function filterRole(r) {
+  currentPage = 1;
+  const filtered = r === 'all' ? allUsers : allUsers.filter(u => u.role === r);
+  renderTable(filtered);
+}
+
+function closeUserModal() {
+  const m = document.getElementById('modal-user-dyn');
+  if (m) m.remove();
+  editId = null;
+}
+
+function openUserModal(id = null) {
+  closeUserModal(); // retire un éventuel modal précédent
+  editId = id;
+
+  const u = id ? allUsers.find(x => x.id == id) : null;
+  const title = id ? 'Modifier l\'utilisateur' : 'Ajouter un utilisateur';
+
+  const ROLE_OPTIONS = `
+    <optgroup label="Administration">
+      <option value="admin">Administrateur</option>
+      <option value="gestionnaire_stock">Gestionnaire de Stock</option>
+    </optgroup>
+    <optgroup label="Valideurs">
+      <option value="chef_projet">Chef Projet ESCO (S1)</option>
+      <option value="directeur_operations">Directeur des Opérations (S2)</option>
+    </optgroup>
+    <optgroup label="Demandeurs">
+      <option value="fme">FME</option>
+      <option value="regional_manager">Régional Manager</option>
+      <option value="backoffice">Backoffice</option>
+      <option value="responsable_visibilite">Responsable Visibilité</option>
+      <option value="superviseur_esco">Superviseur ESCO</option>
+      <option value="observateur">Observateur</option>
+      <option value="pm_cm">PM/CM Planner</option>
+      <option value="rollout_manager">Rollout Manager</option>
+    </optgroup>`;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'modal-user-dyn';
+  overlay.setAttribute('style', [
+    'position:fixed','top:0','left:0','right:0','bottom:0',
+    'background:rgba(0,0,0,.7)','z-index:99999',
+    'display:flex','align-items:center','justify-content:center',
+    'font-family:inherit'
+  ].join(';'));
+
+  overlay.innerHTML = `
+    <div style="background:#1e2130;border:1px solid rgba(255,255,255,.12);border-radius:12px;
+                width:100%;max-width:460px;margin:16px;box-shadow:0 24px 64px rgba(0,0,0,.6);">
+      <div style="display:flex;align-items:center;justify-content:space-between;
+                  padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.08);">
+        <h3 style="margin:0;font-size:15px;font-weight:700;color:#fff;">${title}</h3>
+        <button onclick="closeUserModal()"
+          style="background:none;border:none;color:rgba(255,255,255,.5);cursor:pointer;
+                 font-size:20px;line-height:1;padding:4px 6px;">×</button>
+      </div>
+      <div style="padding:20px;display:flex;flex-direction:column;gap:13px;">
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">Nom complet *</label>
+          <input id="u-nom" value="${u ? u.nom : ''}" placeholder="Ex: Kofi Ouédraogo"
+            style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">Email *</label>
+          <input id="u-email" type="email" value="${u ? u.email : ''}" placeholder="Ex: k.ouedraogo@camusat.com"
+            style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">Rôle *</label>
+          <select id="u-role"
+            style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+            ${ROLE_OPTIONS}
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">
+            Mot de passe ${id ? '(laisser vide = inchangé)' : '*'}
+          </label>
+          <input id="u-pwd" type="password" placeholder="${id ? 'Laisser vide pour ne pas modifier' : 'Minimum 6 caractères'}"
+            style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+        </div>
+        ${id ? `
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">Statut</label>
+          <select id="u-actif"
+            style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+            <option value="1" ${u?.actif ? 'selected' : ''}>Actif</option>
+            <option value="0" ${!u?.actif ? 'selected' : ''}>Désactivé</option>
+          </select>
+        </div>` : ''}
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;
+                  border-top:1px solid rgba(255,255,255,.08);">
+        <button onclick="closeUserModal()"
+          style="background:transparent;border:1px solid rgba(255,255,255,.15);color:rgba(255,255,255,.7);
+                 padding:9px 18px;border-radius:8px;cursor:pointer;font-size:13px;">Annuler</button>
+        <button onclick="saveUser()"
+          style="background:#e63924;border:none;color:#fff;
+                 padding:9px 20px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;">
+          ✓ Enregistrer
+        </button>
+      </div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+
+  // Pré-sélectionner le rôle
+  if (u) document.getElementById('u-role').value = u.role;
+
+  // Fermer en cliquant sur le fond
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeUserModal(); });
+}
+
+async function saveUser() {
+  const nom   = document.getElementById('u-nom').value.trim();
+  const email = document.getElementById('u-email').value.trim();
+  const role  = document.getElementById('u-role').value;
+  const pwd   = document.getElementById('u-pwd').value;
+  const actifEl = document.getElementById('u-actif');
+  const actif = actifEl ? parseInt(actifEl.value) : 1;
+
+  if (!nom || !email) { showToast('Nom et email requis.', 'error'); return; }
+  if (!editId && !pwd) { showToast('Mot de passe requis.', 'error'); return; }
+  if (pwd && pwd.length < 6) { showToast('Mot de passe trop court (min 6 caractères).', 'error'); return; }
+
+  const body = { nom, email, role, actif };
+  if (pwd) body.mot_de_passe = pwd;
+
+  try {
+    const res = await fetch(
+      editId ? `${API}/api/utilisateurs/${editId}` : `${API}/api/utilisateurs`,
+      {
+        method: editId ? 'PUT' : 'POST',
+        headers: { Authorization: `Bearer ${_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    );
+    const data = await res.json();
+    if (data.ok) {
+      showToast(data.message, 'success');
+      closeUserModal();
+      loadUsers();
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function toggleActif(id, actif) {
+  const action = actif ? 'désactiver' : 'réactiver';
+  if (!confirm(`Voulez-vous ${action} cet utilisateur ?`)) return;
+
+  const u = allUsers.find(x => x.id === id);
+  const body = { nom: u.nom, email: u.email, role: u.role, actif: actif ? 0 : 1 };
+
+  try {
+    const res = await fetch(`${API}/api/utilisateurs/${id}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (data.ok) { showToast(data.message, 'success'); loadUsers(); }
+    else showToast(data.error, 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+function logout() {
+  fetch(`${API}/api/logout`, { method: 'POST', headers: { Authorization: `Bearer ${_token}` } });
+  localStorage.removeItem('camusat_token');
+  localStorage.removeItem('camusat_user');
+  window.location.href = 'login.html';
+}
+
+loadUsers();
+</script>
+</body>
+</html>

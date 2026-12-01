@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrée de stock — Camusat BF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* ── Searchable single-select (site retour) ── */
+.ss-wrap     { position:relative; }
+.ss-box      { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 12px;
+               border:1px solid var(--border); border-radius:8px; cursor:pointer;
+               background:var(--bg-card-solid); transition:border-color .2s; }
+.ss-box:hover,.ss-box.open { border-color:var(--red); }
+.ss-box input{ flex:1; background:transparent; border:none; outline:none;
+               color:var(--text-primary); font-size:13px; cursor:pointer; min-width:0; }
+.ss-box input::placeholder { color:var(--text-muted); }
+.ss-box i    { color:var(--text-muted); font-size:15px; flex-shrink:0; }
+.ss-clear    { cursor:pointer; opacity:.6; font-size:13px; } .ss-clear:hover { opacity:1; }
+.ss-dropdown { position:absolute; top:calc(100%+4px); left:0; right:0; z-index:300;
+               background:var(--bg-card-solid); border:1px solid var(--border);
+               border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.45);
+               max-height:260px; overflow-y:auto; }
+.ss-item     { padding:9px 14px; cursor:pointer; font-size:12px; transition:background .15s;
+               border-bottom:1px solid rgba(255,255,255,.04); }
+.ss-item:hover,.ss-item.active { background:rgba(255,255,255,.06); }
+.ss-item .si-name  { font-weight:600; color:var(--text-primary); }
+.ss-item .si-sub   { color:var(--text-muted); font-size:11px; margin-top:2px; }
+.ss-empty    { padding:14px; text-align:center; color:var(--text-muted); font-size:12px; }
+
+/* ── Multi-select matériel ── */
+.multiselect-wrap { position:relative; }
+.multiselect-box  { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-height:42px;
+                    padding:5px 10px; border:1px solid var(--border); border-radius:8px;
+                    cursor:pointer; background:var(--bg-card-solid); transition:border-color .2s; }
+.multiselect-box:hover,.multiselect-box.open { border-color:var(--red); }
+.ms-placeholder   { color:var(--text-muted); font-size:13px; flex:1; min-width:60px; }
+.ms-tag           { display:inline-flex; align-items:center; gap:4px; padding:2px 8px;
+                    background:rgba(220,38,38,.15); border:1px solid rgba(220,38,38,.3);
+                    border-radius:5px; font-size:11px; font-weight:600; color:var(--red); }
+.ms-tag .tag-x    { cursor:pointer; opacity:.7; font-size:12px; line-height:1; }
+.ms-tag .tag-x:hover { opacity:1; }
+.ms-arrow         { margin-left:auto; color:var(--text-muted); font-size:14px; flex-shrink:0; }
+.multiselect-dropdown { position:absolute; top:calc(100%+4px); left:0; right:0; z-index:300;
+                        background:var(--bg-card-solid); border:1px solid var(--border);
+                        border-radius:8px; box-shadow:0 8px 28px rgba(0,0,0,.45); }
+.ms-search-wrap   { padding:8px 10px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:6px; }
+.ms-search-wrap i { color:var(--text-muted); font-size:14px; }
+.ms-search        { flex:1; background:transparent; border:none; outline:none;
+                    color:var(--text-primary); font-size:13px; }
+.ms-search::placeholder { color:var(--text-muted); }
+.ms-list          { max-height:220px; overflow-y:auto; }
+.ms-item          { display:flex; align-items:flex-start; gap:8px; padding:8px 12px;
+                    cursor:pointer; font-size:12px; border-bottom:1px solid var(--border); transition:background .15s; }
+.ms-item:last-child { border-bottom:none; }
+.ms-item:hover    { background:rgba(255,255,255,.05); }
+.ms-item .check   { width:15px; height:15px; border:1.5px solid var(--border); border-radius:3px;
+                    display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;
+                    color:transparent; font-size:10px; }
+.ms-item.selected .check { background:var(--red); border-color:var(--red); color:#fff; }
+.ms-item .mi-name { font-weight:600; color:var(--text-primary); }
+.ms-item .mi-sub  { color:var(--text-muted); font-size:11px; margin-top:2px; }
+.ms-empty         { padding:16px; text-align:center; color:var(--text-muted); font-size:12px; }
+.ms-footer        { padding:7px 12px; border-top:1px solid var(--border); display:flex;
+                    justify-content:space-between; align-items:center; font-size:11px; color:var(--text-muted); }
+.btn-xs           { font-size:11px; padding:3px 8px; border-radius:4px; cursor:pointer;
+                    background:transparent; border:1px solid var(--border); color:var(--text-muted); }
+.btn-xs:hover     { border-color:var(--red); color:var(--red); }
+
+/* ── Panier matériel ── */
+.mat-basket       { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+.mat-basket-row   { display:grid; grid-template-columns:1fr 90px 110px 100px 32px;
+                    gap:8px; align-items:center; padding:8px 10px;
+                    background:var(--bg-input); border:1px solid var(--border); border-radius:8px; }
+.mat-basket-info  { min-width:0; }
+.mat-basket-info .mb-name  { font-weight:600; font-size:12px; color:var(--text-primary);
+                              white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mat-basket-info .mb-sub   { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.mat-basket-qty   { display:flex; flex-direction:column; gap:3px; }
+.mat-basket-qty label { font-size:10px; color:var(--text-muted); }
+.mat-basket-qty .mb-input { width:100%; border:1px solid var(--border); border-radius:5px;
+                             padding:4px 7px; background:var(--bg-card-solid); color:var(--text-primary);
+                             font-size:12px; outline:none; }
+.mat-basket-prix  { display:flex; flex-direction:column; gap:3px; }
+.mat-basket-prix label { font-size:10px; color:var(--text-muted); }
+.mat-basket-prix .mb-input { width:100%; border:1px solid var(--border); border-radius:5px;
+                               padding:4px 7px; background:var(--bg-card-solid); color:var(--text-primary);
+                               font-size:12px; outline:none; }
+.mat-basket-sub   { display:flex; flex-direction:column; gap:3px; }
+.mat-basket-sub label { font-size:10px; color:var(--text-muted); }
+.mat-basket-sub .mb-subtotal { font-size:12px; font-weight:700; color:var(--success); }
+.mat-basket-del   { background:none; border:none; cursor:pointer; color:var(--text-muted);
+                    font-size:16px; padding:4px; border-radius:4px; transition:color .15s; }
+.mat-basket-del:hover { color:var(--red); }
+.mat-basket-total { text-align:right; padding:8px 10px; font-size:13px; font-weight:700;
+                    color:var(--success); border-top:1px solid var(--border); margin-top:2px; }
+.mat-basket-empty { padding:12px; text-align:center; color:var(--text-muted); font-size:12px;
+                    border:1px dashed var(--border); border-radius:8px; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem("camusat_token");
+const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
+if (!_token || !_user) { window.location.href = "login.html"; }
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+let allMateriels          = [];
+let recentEntrees         = [];
+let allSites              = [];
+let selectedEntreeMats    = [];   // [{id, nom, ref, qte, unite, seuil, prix}]
+let filteredEntreeMatsList= [];
+let selectedSite          = '';
+let selectedRetourBaseId  = '';
+let filteredSitesR        = [];
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('entree')}
+  <div class="main">
+    ${renderTopbar('Entrée de stock', todayLabel(), `
+      <a class="btn btn-ghost btn-sm" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+      <a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Faire une sortie</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+      <a class="tab active"><i class="ti ti-arrow-down-circle"></i> Entrée</a>
+      <a class="tab" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+    </nav>
+    <main class="content">
+      <div class="row2" style="align-items:start;">
+        <div class="form-card fade-in">
+          <div class="form-head">
+            <h2><i class="ti ti-arrow-down-circle" style="color:#34d399"></i> Nouvelle entrée de stock</h2>
+            <p>Enregistrez une réception ou un approvisionnement de matériel</p>
+          </div>
+          <div class="form-body">
+
+            <!-- MATÉRIELS multi-select -->
+            <div class="form-group">
+              <label class="form-label">Matériels <span>*</span></label>
+              <div class="multiselect-wrap" id="mat-wrap">
+                <div class="multiselect-box" id="mat-box" onclick="toggleEntreeMatDropdown()">
+                  <i class="ti ti-search" style="color:var(--text-muted);font-size:15px;flex-shrink:0;"></i>
+                  <span class="ms-placeholder" id="mat-placeholder">Rechercher et sélectionner des matériels…</span>
+                  <i class="ti ti-chevron-down ms-arrow" id="mat-chevron"></i>
+                </div>
+                <div class="multiselect-dropdown" id="mat-dropdown" style="display:none;">
+                  <div class="ms-search-wrap">
+                    <i class="ti ti-search"></i>
+                    <input class="ms-search" id="mat-search" placeholder="Rechercher…" oninput="filterEntreeMats()" onclick="event.stopPropagation()">
+                  </div>
+                  <div class="ms-list" id="mat-list">
+                    <div class="ms-empty">Chargement…</div>
+                  </div>
+                  <div class="ms-footer">
+                    <span id="mat-sel-count">0 sélectionné(s)</span>
+                    <button class="btn-xs" onclick="clearEntreeMats(event)">Tout effacer</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PANIER -->
+            <div class="form-group" id="basket-group" style="display:none;">
+              <label class="form-label">Quantités & prix par matériel</label>
+              <div class="mat-basket" id="mat-basket">
+                <div class="mat-basket-empty">Aucun matériel sélectionné</div>
+              </div>
+              <div class="mat-basket-total" id="basket-total" style="display:none;"></div>
+            </div>
+
+            <!-- RESPONSABLE -->
+            <div class="form-group">
+              <label class="form-label">Responsable réception</label>
+              <input class="form-input" id="e-resp" value="" readonly
+                style="background:var(--bg-input);color:var(--text-muted);cursor:default;">
+            </div>
+
+            <!-- PROVENANCE -->
+            <div class="form-group">
+              <label class="form-label">Provenance / Fournisseur <span>*</span></label>
+              <select class="form-select" id="e-prov-select" onchange="onProvChange()">
+                <option value="">— Sélectionner —</option>
+                <option value="Livraison fournisseur — Sodiftel">Livraison fournisseur — Sodiftel</option>
+                <option value="Achat direct — Quincaillerie Centrale">Achat direct — Quincaillerie Centrale</option>
+                <option value="Transfert interne — Siège">Transfert interne — Siège</option>
+                <option value="retour_site">Retour Site</option>
+                <option value="autre">Autre (saisie libre)</option>
+              </select>
+            </div>
+
+            <!-- Retour Site → sélecteur searchable -->
+            <div class="form-group" id="prov-site-wrap" style="display:none;">
+              <label class="form-label">Site de retour <span>*</span></label>
+              <div class="ss-wrap" id="rs-wrap">
+                <div class="ss-box" id="rs-box" onclick="toggleRsDropdown()">
+                  <i class="ti ti-search"></i>
+                  <input id="rs-search" placeholder="Rechercher un site…"
+                    oninput="filterRetourSites()" onclick="event.stopPropagation(); openRsDropdown()">
+                  <i class="ti ti-x ss-clear" id="rs-clear" style="display:none" onclick="clearRetourSite(event)"></i>
+                  <i class="ti ti-chevron-down"></i>
+                </div>
+                <div class="ss-dropdown" id="rs-dropdown" style="display:none;">
+                  <div class="ss-empty">Chargement des sites…</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Autre → saisie libre -->
+            <div class="form-group" id="prov-libre-wrap" style="display:none;">
+              <label class="form-label">Préciser la provenance <span>*</span></label>
+              <input class="form-input" id="e-prov-libre" placeholder="Ex: Fournisseur BTCO Sarl" oninput="updateRecap()">
+            </div>
+
+            <!-- BON + DATE -->
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">N° bon de livraison</label>
+                <input class="form-input" id="e-bon" placeholder="Ex: BL-4525">
+                <div class="form-hint">Laisser vide pour auto-génération</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Date et heure <span>*</span></label>
+                <input class="form-input" id="e-date" type="datetime-local">
+              </div>
+            </div>
+
+            <!-- OBSERVATIONS -->
+            <div class="form-group">
+              <label class="form-label">Observations</label>
+              <textarea class="form-textarea" id="e-motif" placeholder="État du matériel, remarques, conditions de livraison…"></textarea>
+            </div>
+
+          </div>
+          <div class="form-footer">
+            <button class="btn btn-ghost" onclick="resetForm()"><i class="ti ti-refresh"></i> Réinitialiser</button>
+            <button class="btn btn-green" id="btn-submit" onclick="submitEntree()"><i class="ti ti-check"></i> Valider l'entrée</button>
+          </div>
+        </div>
+
+        <!-- PANEL DROIT -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card fade-in" id="recap-card" style="display:none;">
+            <div class="card-head"><h3><i class="ti ti-eye"></i> Récapitulatif</h3></div>
+            <div class="card-body" id="recap-body"></div>
+          </div>
+          <div class="card fade-in">
+            <div class="card-head"><h3><i class="ti ti-alert-triangle"></i> À réapprovisionner</h3></div>
+            <div id="alertes-list"><div class="empty-state" style="padding:20px;"><p>Chargement…</p></div></div>
+          </div>
+          <div class="card fade-in">
+            <div class="card-head">
+              <h3><i class="ti ti-history"></i> Entrées récentes</h3>
+              <a class="card-link" href="historique.html">Voir tout →</a>
+            </div>
+            <div id="recent-list"><div class="empty-state" style="padding:20px;"><p>Chargement…</p></div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+// Date par défaut
+const now = new Date();
+now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+document.getElementById('e-date').value = now.toISOString().slice(0, 16);
+// Responsable
+if (_user) document.getElementById('e-resp').value = _user.nom || '';
+
+// ── Helpers ──────────────────────────────────────────────
+function getEntreeMat(id) { return allMateriels.find(m => m.id === id); }
+
+function getProvenance() {
+  const sel = document.getElementById('e-prov-select').value;
+  if (sel === 'retour_site') return selectedSite ? `Retour Site — ${selectedSite}` : '';
+  if (sel === 'autre')       return document.getElementById('e-prov-libre').value.trim();
+  return sel;
+}
+
+// ── Multi-select matériel ─────────────────────────────────
+function openEntreeMatDropdown() {
+  document.getElementById('mat-dropdown').style.display = 'block';
+  document.getElementById('mat-box').classList.add('open');
+  document.getElementById('mat-search').focus();
+}
+function toggleEntreeMatDropdown() {
+  const dd = document.getElementById('mat-dropdown');
+  if (dd.style.display === 'block') {
+    dd.style.display = 'none';
+    document.getElementById('mat-box').classList.remove('open');
+  } else {
+    openEntreeMatDropdown();
+  }
+}
+function filterEntreeMats() {
+  const q = document.getElementById('mat-search').value.toLowerCase();
+  filteredEntreeMatsList = allMateriels.filter(m =>
+    m.nom.toLowerCase().includes(q) || (m.ref||'').toLowerCase().includes(q)
+  );
+  renderEntreeMatList(filteredEntreeMatsList);
+}
+function renderEntreeMatList(mats) {
+  const list = document.getElementById('mat-list');
+  if (!mats.length) {
+    list.innerHTML = '<div class="ms-empty">Aucun matériel trouvé</div>'; return;
+  }
+  const selIds = new Set(selectedEntreeMats.map(m => m.id));
+  list.innerHTML = mats.map(m => {
+    const isSel = selIds.has(m.id);
+    const low   = m.qte <= (m.seuil||2);
+    const col   = low ? 'var(--red)' : 'var(--success)';
+    return `<div class="ms-item ${isSel?'selected':''}" onclick="toggleEntreeMat('${m.id}')">
+      <div class="check">${isSel?'✓':''}</div>
+      <div>
+        <div class="mi-name">${m.nom}</div>
+        <div class="mi-sub">${m.ref||'—'} · Stock: <strong style="color:${col}">${m.qte} ${m.unite||'U'}</strong>${m.qte===0?' · ÉPUISÉ':''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleEntreeMat(id) {
+  const idx = selectedEntreeMats.findIndex(m => m.id === id);
+  if (idx >= 0) {
+    selectedEntreeMats.splice(idx, 1);
+  } else {
+    const m = getEntreeMat(id);
+    if (m) selectedEntreeMats.push({ id: m.id, nom: m.nom, ref: m.ref||'', qte: m.qte||0, unite: m.unite||'U', seuil: m.seuil||2, prix: m.prix||0 });
+  }
+  renderEntreeMatList(filteredEntreeMatsList);
+  renderEntreeMatTags();
+  renderBasket();
+  updateRecap();
+  document.getElementById('mat-sel-count').textContent = `${selectedEntreeMats.length} sélectionné(s)`;
+}
+function renderEntreeMatTags() {
+  const box = document.getElementById('mat-box');
+  // Remove existing tags
+  box.querySelectorAll('.ms-tag').forEach(t => t.remove());
+  const ph = document.getElementById('mat-placeholder');
+  if (!selectedEntreeMats.length) {
+    ph.style.display = 'inline';
+    return;
+  }
+  ph.style.display = 'none';
+  const chevron = document.getElementById('mat-chevron');
+  selectedEntreeMats.forEach(m => {
+    const tag = document.createElement('span');
+    tag.className = 'ms-tag';
+    tag.innerHTML = `${m.nom}<span class="tag-x" onclick="removeEntreeMat('${m.id}',event)">×</span>`;
+    box.insertBefore(tag, chevron);
+  });
+}
+function removeEntreeMat(id, e) {
+  e.stopPropagation();
+  const idx = selectedEntreeMats.findIndex(m => m.id === id);
+  if (idx >= 0) selectedEntreeMats.splice(idx, 1);
+  renderEntreeMatTags();
+  renderEntreeMatList(filteredEntreeMatsList);
+  renderBasket();
+  updateRecap();
+  document.getElementById('mat-sel-count').textContent = `${selectedEntreeMats.length} sélectionné(s)`;
+}
+function clearEntreeMats(e) {
+  e.stopPropagation();
+  selectedEntreeMats = [];
+  renderEntreeMatTags();
+  renderEntreeMatList(filteredEntreeMatsList);
+  renderBasket();
+  updateRecap();
+  document.getElementById('mat-sel-count').textContent = '0 sélectionné(s)';
+}
+
+// ── Panier ────────────────────────────────────────────────
+function renderBasket() {
+  const basket = document.getElementById('mat-basket');
+  const grp    = document.getElementById('basket-group');
+  const totEl  = document.getElementById('basket-total');
+  if (!selectedEntreeMats.length) {
+    grp.style.display    = 'none';
+    basket.innerHTML     = '<div class="mat-basket-empty">Aucun matériel sélectionné</div>';
+    totEl.style.display  = 'none';
+    return;
+  }
+  grp.style.display = 'block';
+  basket.innerHTML = selectedEntreeMats.map(item => `
+    <div class="mat-basket-row" id="brow-${item.id}">
+      <div class="mat-basket-info">
+        <div class="mb-name">${item.nom}</div>
+        <div class="mb-sub">${item.ref||'—'} · Stock actuel: ${item.qte} ${item.unite}</div>
+      </div>
+      <div class="mat-basket-qty">
+        <label>Quantité *</label>
+        <input class="mb-input" id="bqte-${item.id}" type="number" min="1" placeholder="0"
+          value="" oninput="onBasketChange('${item.id}')">
+      </div>
+      <div class="mat-basket-prix">
+        <label>Prix unitaire</label>
+        <input class="mb-input" id="bprix-${item.id}" type="number" min="0" placeholder="FCFA"
+          value="${item.prix||''}" oninput="onBasketChange('${item.id}')">
+      </div>
+      <div class="mat-basket-sub">
+        <label>Sous-total</label>
+        <div class="mb-subtotal" id="bsub-${item.id}">—</div>
+      </div>
+      <button class="mat-basket-del" onclick="removeEntreeMat('${item.id}',event)" title="Retirer">
+        <i class="ti ti-x"></i>
+      </button>
+    </div>`).join('');
+  recalcBasketTotal();
+}
+function onBasketChange(id) {
+  const qte  = parseInt(document.getElementById(`bqte-${id}`)?.value)  || 0;
+  const prix = parseInt(document.getElementById(`bprix-${id}`)?.value) || 0;
+  const sub  = document.getElementById(`bsub-${id}`);
+  if (sub) sub.textContent = qte && prix ? (qte * prix).toLocaleString('fr-FR') + ' FCFA' : '—';
+  recalcBasketTotal();
+  updateRecap();
+}
+function recalcBasketTotal() {
+  const totEl = document.getElementById('basket-total');
+  let total = 0;
+  selectedEntreeMats.forEach(item => {
+    const qte  = parseInt(document.getElementById(`bqte-${item.id}`)?.value)  || 0;
+    const prix = parseInt(document.getElementById(`bprix-${item.id}`)?.value) || 0;
+    total += qte * prix;
+  });
+  if (total > 0) {
+    totEl.style.display = 'block';
+    totEl.textContent   = `Total estimé : ${total.toLocaleString('fr-FR')} FCFA`;
+  } else {
+    totEl.style.display = 'none';
+  }
+}
+
+// ── Retour Site searchable ────────────────────────────────
+function openRsDropdown() {
+  document.getElementById('rs-dropdown').style.display = 'block';
+  document.getElementById('rs-box').classList.add('open');
+}
+function toggleRsDropdown() {
+  const dd = document.getElementById('rs-dropdown');
+  const open = dd.style.display === 'block';
+  if (open) { dd.style.display = 'none'; document.getElementById('rs-box').classList.remove('open'); }
+  else { openRsDropdown(); document.getElementById('rs-search').focus(); }
+}
+function filterRetourSites() {
+  const q = document.getElementById('rs-search').value.toLowerCase();
+  filteredSitesR = allSites.filter(s => s.nom.toLowerCase().includes(q));
+  renderRsList();
+}
+function renderRsList() {
+  const dd = document.getElementById('rs-dropdown');
+  if (!filteredSitesR.length) {
+    dd.innerHTML = '<div class="ss-empty">Aucun site trouvé</div>'; return;
+  }
+  dd.innerHTML = filteredSitesR.map(s => `
+    <div class="ss-item ${s.nom===selectedSite?'active':''}" onclick="selectRetourSite('${s.nom.replace(/'/g,"\\'")}','${s.base_id||''}')">
+      <div class="si-name">${s.nom}</div>
+      ${s.base_nom?`<div class="si-sub">Base : ${s.base_nom}</div>`:''}
+    </div>`).join('');
+}
+function selectRetourSite(nom, baseId) {
+  selectedSite         = nom;
+  selectedRetourBaseId = baseId || '';
+  document.getElementById('rs-search').value = nom;
+  document.getElementById('rs-clear').style.display = 'inline';
+  document.getElementById('rs-dropdown').style.display = 'none';
+  document.getElementById('rs-box').classList.remove('open');
+  updateRecap();
+}
+function clearRetourSite(e) {
+  e.stopPropagation();
+  selectedSite = ''; selectedRetourBaseId = '';
+  document.getElementById('rs-search').value = '';
+  document.getElementById('rs-clear').style.display = 'none';
+  filteredSitesR = [...allSites];
+  renderRsList();
+  updateRecap();
+}
+
+// Fermer dropdowns au clic extérieur
+document.addEventListener('click', e => {
+  if (!document.getElementById('mat-wrap')?.contains(e.target)) {
+    document.getElementById('mat-dropdown').style.display = 'none';
+    document.getElementById('mat-box')?.classList.remove('open');
+  }
+  if (!document.getElementById('rs-wrap')?.contains(e.target)) {
+    document.getElementById('rs-dropdown').style.display = 'none';
+    document.getElementById('rs-box')?.classList.remove('open');
+  }
+});
+
+// ── Provenance ────────────────────────────────────────────
+function onProvChange() {
+  const val = document.getElementById('e-prov-select').value;
+  document.getElementById('prov-site-wrap').style.display  = val === 'retour_site' ? 'block' : 'none';
+  document.getElementById('prov-libre-wrap').style.display = val === 'autre'        ? 'block' : 'none';
+  if (val !== 'retour_site') { selectedSite = ''; selectedRetourBaseId = ''; }
+  updateRecap();
+}
+
+// ── Récapitulatif ─────────────────────────────────────────
+function updateRecap() {
+  const card = document.getElementById('recap-card');
+  if (!selectedEntreeMats.length) { card.style.display = 'none'; return; }
+  const prov = getProvenance() || '—';
+  let lines = '';
+  let grandTotal = 0;
+  selectedEntreeMats.forEach(item => {
+    const qte  = parseInt(document.getElementById(`bqte-${item.id}`)?.value)  || 0;
+    const prix = parseInt(document.getElementById(`bprix-${item.id}`)?.value) || 0;
+    const sub  = qte * prix;
+    grandTotal += sub;
+    if (qte > 0) {
+      lines += `<div style="display:flex;justify-content:space-between;align-items:start;gap:8px;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px;">
+        <span style="color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${item.nom}</span>
+        <strong style="color:var(--success);white-space:nowrap;">+${qte} ${item.unite}</strong>
+      </div>`;
+    }
+  });
+  if (!lines) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  document.getElementById('recap-body').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;">
+      ${lines}
+      <div style="display:flex;justify-content:space-between;gap:8px;padding-top:4px;">
+        <span style="color:var(--text-muted)">Provenance</span>
+        <span style="text-align:right;max-width:60%;font-size:12px;">${prov}</span>
+      </div>
+      ${grandTotal ? `<div style="display:flex;justify-content:space-between;padding-top:4px;"><span style="color:var(--text-muted)">Valeur totale</span><strong style="color:var(--success)">${grandTotal.toLocaleString('fr-FR')} FCFA</strong></div>` : ''}
+    </div>`;
+}
+
+// ── Reset ─────────────────────────────────────────────────
+function resetForm() {
+  selectedEntreeMats = []; selectedSite = ''; selectedRetourBaseId = '';
+  renderEntreeMatTags();
+  renderBasket();
+  renderEntreeMatList(filteredEntreeMatsList);
+  document.getElementById('mat-sel-count').textContent = '0 sélectionné(s)';
+  document.getElementById('rs-search').value = '';
+  document.getElementById('rs-clear').style.display = 'none';
+  ['e-prov-select','e-bon','e-motif','e-prov-libre'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('prov-site-wrap').style.display  = 'none';
+  document.getElementById('prov-libre-wrap').style.display = 'none';
+  document.getElementById('recap-card').style.display = 'none';
+}
+
+// ── Submit ────────────────────────────────────────────────
+async function submitEntree() {
+  const prov  = getProvenance();
+  const bon   = document.getElementById('e-bon').value.trim();
+  const date  = document.getElementById('e-date').value;
+  const motif = document.getElementById('e-motif').value.trim();
+
+  if (!selectedEntreeMats.length) { showToast('Sélectionnez au moins un matériel.', 'error'); return; }
+
+  // Collect basket items
+  const items = [];
+  for (const item of selectedEntreeMats) {
+    const qte  = parseInt(document.getElementById(`bqte-${item.id}`)?.value)  || 0;
+    const prix = parseInt(document.getElementById(`bprix-${item.id}`)?.value) || 0;
+    if (qte <= 0) { showToast(`Quantité invalide pour "${item.nom}".`, 'error'); return; }
+    items.push({ ...item, qty: qte, prix });
+  }
+  if (!prov) { showToast('Indiquez la provenance.', 'error'); return; }
+
+  const names = items.map(i => `${i.qty} × ${i.nom}`).join(', ');
+  if (!confirm(`Confirmer l'entrée :\n${names}\nProvenance : ${prov} ?`)) return;
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Enregistrement…';
+
+  let errors = 0, lastRef = '';
+  for (const item of items) {
+    try {
+      const res = await fetch(`${API}/api/mouvements`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+        body: JSON.stringify({
+          type: 'entree',
+          materiel_id: item.id,
+          materiel_nom: item.nom,
+          qte: item.qty,
+          prix: item.prix || null,
+          responsable: _user?.nom || 'Responsable',
+          destination: prov,
+          bon: bon || '',
+          motif,
+          date: date ? new Date(date).toISOString() : new Date().toISOString(),
+          societe: getSociete(),
+          ...(selectedRetourBaseId ? { base_id: selectedRetourBaseId } : {})
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        lastRef = data.ref;
+        const lm = allMateriels.find(m => m.id === item.id);
+        if (lm) lm.qte = data.new_qte;
+      } else { errors++; }
+    } catch(e) { errors++; }
+  }
+
+  btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> Valider l\'entrée';
+
+  if (errors === 0) {
+    showToast(`${items.length} entrée(s) enregistrée(s)${lastRef ? ' — ' + lastRef : ''}`, 'success');
+    resetForm(); await loadData();
+    setTimeout(() => window.location.href = 'historique.html', 1500);
+  } else if (errors < items.length) {
+    showToast(`${items.length - errors} entrée(s) OK, ${errors} erreur(s).`, 'warning');
+    resetForm(); await loadData();
+  } else {
+    showToast('Erreur lors de l\'enregistrement.', 'error');
+  }
+}
+
+// ── Load data ─────────────────────────────────────────────
+async function loadData() {
+  const [resMat, resMv, resSites] = await Promise.all([
+    fetch(`${API}/api/materiels?societe=${getSociete()}`,                      { headers: { 'Authorization': `Bearer ${_token}` } }),
+    fetch(`${API}/api/mouvements?type=entree&limit=5&societe=${getSociete()}`, { headers: { 'Authorization': `Bearer ${_token}` } }),
+    fetch(`${API}/api/sites`,                          { headers: { 'Authorization': `Bearer ${_token}` } })
+  ]);
+  const dataMat   = await resMat.json();
+  const dataMv    = await resMv.json();
+  const dataSites = await resSites.json();
+
+  if (dataMat.ok)   { allMateriels = dataMat.materiels; filteredEntreeMatsList = [...allMateriels]; }
+  if (dataMv.ok)    recentEntrees = dataMv.mouvements;
+  if (dataSites.ok) { allSites = dataSites.sites; filteredSitesR = [...allSites]; }
+
+  renderEntreeMatList(filteredEntreeMatsList);
+  renderRsList();
+
+  // Alertes
+  const alertes = allMateriels.filter(m => m.qte <= (m.seuil || 2));
+  const alertDiv = document.getElementById('alertes-list');
+  if (!alertes.length) {
+    alertDiv.innerHTML = '<div class="empty-state" style="padding:24px;"><i class="ti ti-circle-check" style="font-size:32px;opacity:1;color:var(--success)"></i><p>Tous les stocks sont OK</p></div>';
+  } else {
+    alertDiv.innerHTML = '<div class="alert-list">' +
+      alertes.slice(0,8).map(m => {
+        const lvl = m.qte===0?'danger':'warning';
+        return `<div class="alert-row" onclick="toggleEntreeMat('${m.id}');document.getElementById('mat-dropdown').style.display='none'">
+          <div class="al-dot ${lvl}"></div>
+          <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">Stock: ${m.qte} · Min: ${m.seuil||2} ${m.unite||'U'}</div></div>
+          <i class="ti ti-arrow-right" style="font-size:14px;color:var(--text-muted)"></i>
+        </div>`;
+      }).join('') + '</div><div class="reorder-note"><i class="ti ti-cursor-text"></i>Cliquer pour ajouter</div>';
+  }
+
+  // Entrées récentes
+  const recentDiv = document.getElementById('recent-list');
+  if (!recentEntrees.length) {
+    recentDiv.innerHTML = '<div class="empty-state" style="padding:20px;"><p>Aucune entrée</p></div>';
+  } else {
+    recentDiv.innerHTML = recentEntrees.map(mv => `
+      <div style="padding:10px 20px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;">
+        <div style="flex:1;min-width:0;">
+          <div class="prod-name" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mv.materiel_nom||'—'}</div>
+          <div class="ref-date">${mv.date?new Date(mv.date).toLocaleDateString('fr-FR'):'—'}</div>
+        </div>
+        <div class="qty-in">+${mv.qte}</div>
+      </div>`).join('');
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>

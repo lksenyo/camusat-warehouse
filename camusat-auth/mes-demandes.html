@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mes Demandes — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<!-- Modal nouvelle demande -->
+<div class="modal-overlay" id="modal-demande">
+  <div class="modal" style="width:500px;max-width:95vw;">
+    <div class="modal-head">
+      <h3 id="modal-dem-title">Nouvelle demande de matériel</h3>
+      <button class="modal-close" onclick="closeModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px;">
+      <input type="hidden" id="dem-id">
+      <div class="form-group">
+        <label class="form-label">Matériel <span style="color:var(--red)">*</span></label>
+        <select class="form-select" id="dem-materiel" onchange="onMatChange()">
+          <option value="">-- Sélectionner --</option>
+          ${CAMUSAT_DATA ? '' : ''}
+        </select>
+      </div>
+      <div id="dem-preview" style="display:none;background:var(--blue-light);border:1px solid var(--blue-muted);border-radius:8px;padding:12px;font-size:13px;">
+        <div style="font-weight:600;color:var(--blue);" id="dem-preview-nom"></div>
+        <div style="color:var(--blue-mid);margin-top:2px;" id="dem-preview-stock"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Quantité <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="dem-qte" type="number" min="1" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bénéficiaire <span style="color:var(--red)">*</span></label>
+          <select class="form-select" id="dem-benef">
+            <option value="">-- Sélectionner --</option>
+            <optgroup label="Prestataires ESCO">
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_esco').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+            </optgroup>
+            <optgroup label="Prestataires FO">
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_fo').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+            </optgroup>
+            <optgroup label="FMEs">
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='fme').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+            </optgroup>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Destination <span style="color:var(--red)">*</span></label>
+        <select class="form-select" id="dem-dest">
+          <option value="">-- Sélectionner --</option>
+          ${CAMUSAT_DATA.destinations.map(d=>`<option value="${d}">${d}</option>`).join('')}
+          <option value="autre">Autre (saisie libre)</option>
+        </select>
+      </div>
+      <div class="form-group" id="dest-libre-wrap" style="display:none;">
+        <input class="form-input" id="dem-dest-libre" placeholder="Préciser la destination">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Motif / Justification</label>
+        <textarea class="form-textarea" id="dem-motif" placeholder="Expliquez la raison de cette demande…" style="min-height:70px;"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-red" id="btn-submit-dem" onclick="submitDemande()"><i class="ti ti-send"></i> Soumettre</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal rejet detail -->
+<div class="modal-overlay" id="modal-rejet">
+  <div class="modal" style="width:420px;">
+    <div class="modal-head">
+      <h3>Détail du rejet</h3>
+      <button class="modal-close" onclick="document.getElementById('modal-rejet').classList.remove('open')"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--red-light);border:1px solid var(--red-mid);border-radius:8px;padding:14px;font-size:13px;color:var(--red-dark);">
+        <div style="font-weight:600;margin-bottom:6px;"><i class="ti ti-alert-circle"></i> Motif du rejet :</div>
+        <div id="rejet-motif-text"></div>
+      </div>
+      <p style="font-size:12.5px;color:var(--text-muted);margin-top:12px;">Vous pouvez modifier et resoumettre votre demande.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-rejet').classList.remove('open')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const token = localStorage.getItem('camusat_token');
+const user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!token || !user) window.location.href = 'login.html';
+
+const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager'];
+if (!DEMANDEURS_ROLES.includes(user?.role) && user?.est_demandeur !== 1) window.location.href = 'index.html';
+
+const ROLE_LABELS = {
+  admin:'Administrateur', gestionnaire_stock:'Gestionnaire de Stock',
+  chef_projet:'Chef Projet ESCO', directeur_operations:'Directeur des Opérations',
+  fme:'FME', regional_manager:'Régional Manager', backoffice:'Backoffice',
+  responsable_visibilite:'Responsable Visibilité', superviseur_esco:'Superviseur ESCO',
+};
+
+const STATUT_INFO = {
+  en_attente_n1: { label:'En attente S1',    cls:'badge-attente', icon:'ti-clock',        color:'var(--warning)'  },
+  en_attente_n2: { label:'En attente S2',    cls:'badge-attente', icon:'ti-clock',        color:'var(--warning)'  },
+  approuve:      { label:'Approuvé — À exécuter', cls:'badge-ok', icon:'ti-circle-check', color:'var(--success)'  },
+  valide:        { label:'Exécuté',          cls:'badge-valide',  icon:'ti-package',      color:'var(--success)'  },
+  rejete:        { label:'Rejeté',           cls:'badge-annule',  icon:'ti-x-circle',     color:'var(--red)'      },
+};
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('mes-demandes')}
+  <div class="main">
+    <div class="stripe"></div>
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">Mes demandes de matériel</div>
+        <div class="topbar-sub">${todayLabel()} · ${ROLE_LABELS[user.role] || user.role}</div>
+      </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
+        <button class="btn btn-red" onclick="openModal()"><i class="ti ti-plus"></i> Nouvelle demande</button>
+        <button class="btn-icon" onclick="logout()" title="Déconnexion"><i class="ti ti-logout"></i></button>
+      </div>
+    </header>
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab active"><i class="ti ti-clipboard-list"></i> Mes demandes</a>
+    </nav>
+    <main class="content">
+      <div class="kpi-row" id="kpi-row"></div>
+      <div class="card">
+        <div class="tbl-toolbar">
+          <input class="tbl-search" placeholder="Rechercher…" oninput="filterTable(this.value)">
+          <select class="tbl-select" onchange="filterStatut(this.value)">
+            <option value="all">Tous les statuts</option>
+            <option value="en_attente_n1">En attente S1</option>
+            <option value="en_attente_n2">En attente S2</option>
+            <option value="approuve">Approuvé</option>
+            <option value="valide">Exécuté</option>
+            <option value="rejete">Rejeté</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadDemandes()"><i class="ti ti-refresh"></i></button>
+        </div>
+        <div id="tbl-wrap">
+          <div style="text-align:center;padding:40px;color:var(--text-muted);">
+            <i class="ti ti-loader-2" style="font-size:28px;animation:spin 1s linear infinite;display:block;margin-bottom:8px;"></i>
+            Chargement…
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+// Remplir select matériels
+const selMat = document.getElementById('dem-materiel');
+// Filtrer matériels ESCO pour les demandeurs
+const matsESCO = CAMUSAT_DATA.materiels.filter(m =>
+  ['ESCO_Déploiement','ESCO_Maintenance'].includes(m.categorie)
+);
+const autresMats = CAMUSAT_DATA.materiels.filter(m =>
+  !['ESCO_Déploiement','ESCO_Maintenance'].includes(m.categorie)
+);
+[['Matériels ESCO', matsESCO], ['Autres matériels', autresMats]].forEach(([label, mats]) => {
+  if (!mats.length) return;
+  const grp = document.createElement('optgroup');
+  grp.label = label;
+  mats.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.id;
+    o.textContent = `${m.nom} (${m.ref}) — Stock: ${m.qte} ${m.unite}`;
+    o.disabled = m.qte === 0;
+    grp.appendChild(o);
+  });
+  selMat.appendChild(grp);
+});
+
+document.getElementById('dem-dest').addEventListener('change', function() {
+  document.getElementById('dest-libre-wrap').style.display = this.value === 'autre' ? 'block' : 'none';
+});
+
+function onMatChange() {
+  const id = document.getElementById('dem-materiel').value;
+  const preview = document.getElementById('dem-preview');
+  if (!id) { preview.style.display = 'none'; return; }
+  const m = getMateriel(id);
+  document.getElementById('dem-preview-nom').textContent = `${m.nom} — ${m.ref}`;
+  document.getElementById('dem-preview-stock').textContent = `Stock disponible : ${m.qte} ${m.unite}`;
+  preview.style.display = 'block';
+}
+
+let editDemandeId = null;
+
+function openModal(demande = null) {
+  editDemandeId = demande ? demande.id : null;
+  document.getElementById('modal-dem-title').textContent = demande ? 'Modifier la demande' : 'Nouvelle demande de matériel';
+  document.getElementById('btn-submit-dem').innerHTML = demande ? '<i class="ti ti-refresh"></i> Resoumettre' : '<i class="ti ti-send"></i> Soumettre';
+
+  if (demande) {
+    document.getElementById('dem-materiel').value = demande.materiel_id || '';
+    document.getElementById('dem-qte').value      = demande.quantite || '';
+    document.getElementById('dem-benef').value    = demande.beneficiaire || '';
+    document.getElementById('dem-dest').value     = demande.destination || '';
+    document.getElementById('dem-motif').value    = demande.motif || '';
+    onMatChange();
+  } else {
+    ['dem-materiel','dem-qte','dem-benef','dem-dest','dem-motif'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    document.getElementById('dem-preview').style.display = 'none';
+    document.getElementById('dest-libre-wrap').style.display = 'none';
+  }
+  document.getElementById('modal-demande').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-demande').classList.remove('open');
+  editDemandeId = null;
+}
+
+async function submitDemande() {
+  const matId   = document.getElementById('dem-materiel').value;
+  const qte     = parseInt(document.getElementById('dem-qte').value) || 0;
+  const benef   = document.getElementById('dem-benef').value;
+  const destSel = document.getElementById('dem-dest').value;
+  const dest    = destSel === 'autre' ? document.getElementById('dem-dest-libre').value.trim() : destSel;
+  const motif   = document.getElementById('dem-motif').value.trim();
+
+  if (!matId)  { showToast('Sélectionnez un matériel.', 'error'); return; }
+  if (!qte)    { showToast('Indiquez une quantité.', 'error'); return; }
+  if (!benef)  { showToast('Sélectionnez un bénéficiaire.', 'error'); return; }
+  if (!dest)   { showToast('Indiquez une destination.', 'error'); return; }
+
+  const mat = getMateriel(matId);
+  const btn = document.getElementById('btn-submit-dem');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i> Envoi…';
+
+  try {
+    let res, data;
+    if (editDemandeId) {
+      // Resoumettre
+      res  = await fetch(`${API}/api/demandes/${editDemandeId}/valider`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resoumettre' }),
+      });
+    } else {
+      // Nouvelle demande
+      res = await fetch(`${API}/api/demandes`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ materiel_id: matId, materiel_nom: mat.nom, unite: mat.unite, quantite: qte, destination: dest, beneficiaire: benef, motif, societe: getSociete() }),
+      });
+    }
+    data = await res.json();
+    if (data.ok) {
+      showToast(data.message, 'success');
+      closeModal();
+      loadDemandes();
+    } else {
+      showToast(data.error || 'Erreur.', 'error');
+    }
+  } catch(e) {
+    showToast('Erreur réseau.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = editDemandeId ? '<i class="ti ti-refresh"></i> Resoumettre' : '<i class="ti ti-send"></i> Soumettre';
+  }
+}
+
+async function loadDemandes() {
+  try {
+    const res  = await fetch(`${API}/api/demandes?societe=${getSociete()}`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (!data.ok) { handleUnauthorized(); return; }
+    const demandes = data.demandes;
+
+    // KPIs
+    const counts = { en_attente_n1: 0, en_attente_n2: 0, approuve: 0, valide: 0, rejete: 0 };
+    demandes.forEach(d => counts[d.statut] = (counts[d.statut] || 0) + 1);
+    document.getElementById('kpi-row').innerHTML = `
+      <div class="kpi"><div class="kpi-icon blue"><i class="ti ti-clipboard-list"></i></div><div><div class="kpi-val">${demandes.length}</div><div class="kpi-lbl">Total demandes</div></div></div>
+      <div class="kpi"><div class="kpi-icon orange"><i class="ti ti-clock"></i></div><div><div class="kpi-val">${(counts.en_attente_n1||0)+(counts.en_attente_n2||0)}</div><div class="kpi-lbl">En attente</div></div></div>
+      <div class="kpi"><div class="kpi-icon green"><i class="ti ti-circle-check"></i></div><div><div class="kpi-val">${(counts.approuve||0)+(counts.valide||0)}</div><div class="kpi-lbl">Approuvées</div></div></div>
+      <div class="kpi"><div class="kpi-icon red"><i class="ti ti-x-circle"></i></div><div><div class="kpi-val">${counts.rejete||0}</div><div class="kpi-lbl">Rejetées</div></div></div>
+    `;
+
+    allDemandes = demandes;
+    renderTable(demandes);
+  } catch(e) { console.error(e); }
+}
+
+let allDemandes = [];
+
+function filterTable(q) {
+  const filtered = allDemandes.filter(d =>
+    d.materiel_nom.toLowerCase().includes(q.toLowerCase()) ||
+    (d.destination||'').toLowerCase().includes(q.toLowerCase())
+  );
+  renderTable(filtered);
+}
+
+function filterStatut(s) {
+  const filtered = s === 'all' ? allDemandes : allDemandes.filter(d => d.statut === s);
+  renderTable(filtered);
+}
+
+function renderTable(demandes) {
+  const wrap = document.getElementById('tbl-wrap');
+  if (!demandes.length) {
+    wrap.innerHTML = `<div class="empty-state"><i class="ti ti-clipboard-list"></i><h3>Aucune demande</h3><p>Cliquez sur "Nouvelle demande" pour commencer.</p></div>`;
+    return;
+  }
+
+  // Progress bar statut
+  function progressBar(statut) {
+    const steps = ['en_attente_n1','en_attente_n2','approuve','valide'];
+    const idx = steps.indexOf(statut);
+    if (statut === 'rejete') return `<div style="display:flex;gap:3px;margin-top:5px;">${steps.map(()=>`<div style="flex:1;height:3px;border-radius:2px;background:var(--red);opacity:.3;"></div>`).join('')}</div>`;
+    return `<div style="display:flex;gap:3px;margin-top:5px;">${steps.map((_,i)=>`<div style="flex:1;height:3px;border-radius:2px;background:${i<=idx?'var(--success)':'var(--border-input)'};"></div>`).join('')}</div>`;
+  }
+
+  wrap.innerHTML = `<table>
+    <thead><tr>
+      <th>Réf.</th><th>Matériel</th><th>Qté</th><th>Bénéficiaire</th><th>Destination</th><th>Statut</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+      ${demandes.map(d => {
+        const st = STATUT_INFO[d.statut] || STATUT_INFO.en_attente_n1;
+        return `<tr>
+          <td>
+            <div class="ref-num">#DEM-${String(d.id).padStart(4,'0')}</div>
+            <div class="ref-date">${fmtShort(d.cree_le)}</div>
+          </td>
+          <td>
+            <div class="prod-name">${d.materiel_nom}</div>
+            <div class="prod-ref">${d.materiel_id}</div>
+          </td>
+          <td style="font-weight:700;color:var(--red);">-${d.quantite}</td>
+          <td style="font-size:12px;">${d.beneficiaire || '—'}</td>
+          <td>
+            <div class="dest-main">${(d.destination||'').split('—')[0]?.trim()}</div>
+          </td>
+          <td>
+            <div>
+              <span class="badge ${st.cls}" style="white-space:nowrap;">
+                <i class="ti ${st.icon}" style="font-size:11px;"></i> ${st.label}
+              </span>
+              ${d.statut !== 'rejete' ? progressBar(d.statut) : ''}
+            </div>
+          </td>
+          <td>
+            <div style="display:flex;gap:5px;">
+              ${d.statut === 'rejete' ? `
+                <button class="btn btn-sm" style="background:var(--warning-bg);color:var(--warning);border-color:var(--warning-bdr);" onclick="voirRejet('${d.motif_rejet||''}')">
+                  <i class="ti ti-info-circle"></i> Motif
+                </button>
+                <button class="btn btn-sm" style="background:var(--blue-light);color:var(--blue);border-color:var(--blue-muted);" onclick="openModal(${JSON.stringify(d).replace(/"/g,'&quot;')})">
+                  <i class="ti ti-refresh"></i> Resoumettre
+                </button>
+              ` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function voirRejet(motif) {
+  document.getElementById('rejet-motif-text').textContent = motif || 'Aucun motif précisé.';
+  document.getElementById('modal-rejet').classList.add('open');
+}
+
+function logout() {
+  fetch(`${API}/api/logout`, { method:'POST', headers:{ Authorization:`Bearer ${token}` } });
+  localStorage.removeItem('camusat_token');
+  localStorage.removeItem('camusat_user');
+  window.location.href = 'login.html';
+}
+
+// Fermer modals sur clic extérieur
+['modal-demande','modal-rejet'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+loadDemandes();
+</script>
+<style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+</body>
+</html>

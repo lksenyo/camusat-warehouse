@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Validation — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<!-- Modal rejet -->
+<div class="modal-overlay" id="modal-rejet">
+  <div class="modal">
+    <div class="modal-head">
+      <h3><i class="ti ti-x"></i> Rejeter la demande</h3>
+      <button class="modal-close" onclick="document.getElementById('modal-rejet').classList.remove('open')"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="banner banner-error" style="margin-bottom:4px;"><i class="ti ti-alert-triangle"></i> Le demandeur sera notifié par email et pourra resoumettre.</div>
+      <div class="form-group">
+        <label class="form-label">Motif du rejet <span>*</span></label>
+        <textarea class="form-textarea" id="motif-rejet" placeholder="Expliquez la raison du rejet pour aider le demandeur à corriger sa demande…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="document.getElementById('modal-rejet').classList.remove('open')">Annuler</button>
+      <button class="btn btn-red" onclick="confirmerRejet()"><i class="ti ti-x"></i> Confirmer le rejet</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const token = localStorage.getItem('camusat_token');
+const user  = JSON.parse(localStorage.getItem('camusat_user')||'null');
+if(!token||!user) window.location.href='login.html';
+if(!['chef_projet','directeur_operations','admin','gestionnaire_stock'].includes(user?.role)) window.location.href='index.html';
+
+const ROLE_LABELS={admin:'Administrateur',gestionnaire_stock:'Gestionnaire de Stock',chef_projet:'Chef Projet ESCO (S1)',directeur_operations:'Directeur des Opérations (S2)'};
+const STATUT_LABELS={
+  en_attente_n1:{label:'En attente S1',  cls:'badge-attente'},
+  en_attente_n2:{label:'En attente S2',  cls:'badge-attente'},
+  approuve:      {label:'Approuvé — À exécuter',cls:'badge-ok'},
+  valide:        {label:'Exécuté',        cls:'badge-valide'},
+  rejete:        {label:'Rejeté',         cls:'badge-annule'},
+};
+
+let pendingRejetId=null;
+
+document.getElementById('app').innerHTML=`
+  ${renderSidebarAuth('validation')}
+  <div class="main">
+    ${renderTopbar('Validation des demandes', todayLabel()+' · '+ROLE_LABELS[user.role], `
+      <button class="theme-toggle" onclick="toggleTheme()" title="Thème"><i class="ti ti-sun"></i></button>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab active"><i class="ti ti-checks"></i> Validations</a>
+      <a class="tab" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+    </nav>
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Demandes de sortie</h2>
+          <p id="count-label">Chargement…</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost btn-sm" onclick="loadDemandes()"><i class="ti ti-refresh"></i> Actualiser</button>
+        </div>
+      </div>
+
+      <!-- Workflow visuel -->
+      <div class="card fade-in" id="workflow-card">
+        <div class="card-body">
+          <div class="workflow" id="workflow-steps">
+            <div class="wf-step done">
+              <div class="wf-dot"><i class="ti ti-check" style="font-size:12px;"></i></div>
+              <div class="wf-label">Demande créée</div>
+            </div>
+            <div class="wf-step ${user.role==='chef_projet'||user.role==='admin'?'active':'done'}" id="wf-s1">
+              <div class="wf-dot">S1</div>
+              <div class="wf-label">Chef Projet</div>
+            </div>
+            <div class="wf-step ${user.role==='directeur_operations'?'active':''}" id="wf-s2">
+              <div class="wf-dot">S2</div>
+              <div class="wf-label">Direction</div>
+            </div>
+            <div class="wf-step ${user.role==='gestionnaire_stock'?'active':''}" id="wf-exec">
+              <div class="wf-dot"><i class="ti ti-package" style="font-size:12px;"></i></div>
+              <div class="wf-label">Exécution</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card fade-in" id="table-card">
+        <div style="padding:48px;text-align:center;color:var(--text-muted);">
+          <i class="ti ti-loader-2" style="font-size:28px;animation:spin 1s linear infinite;display:block;margin-bottom:10px;"></i>
+          Chargement des demandes…
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+const params=new URLSearchParams(location.search);
+const actionId=params.get('id');
+const actionType=params.get('action');
+
+async function loadDemandes(){
+  try{
+    const res=await fetch(`${API}/api/demandes?societe=${getSociete()}`,{headers:{Authorization:`Bearer ${token}`}});
+    const data=await res.json();
+    if(!data.ok){ handleUnauthorized(); return; }
+    const demandes=data.demandes;
+    const pending=demandes.filter(d=>
+      (user.role==='chef_projet'&&d.statut==='en_attente_n1')||
+      (user.role==='directeur_operations'&&d.statut==='en_attente_n2')||
+      (user.role==='gestionnaire_stock'&&d.statut==='approuve')||
+      user.role==='admin'
+    );
+    document.getElementById('count-label').textContent=
+      `${pending.length} demande(s) en attente de votre action · ${demandes.length} au total`;
+
+    const card=document.getElementById('table-card');
+    if(!demandes.length){
+      card.innerHTML=`<div class="empty-state"><i class="ti ti-checks"></i><h3>Aucune demande</h3><p>Aucune demande de sortie enregistrée.</p></div>`;
+      return;
+    }
+    card.innerHTML=`
+      <div class="tbl-toolbar">
+        <input class="tbl-search" placeholder="Rechercher matériel, demandeur, destination…" oninput="filterTable(this.value)">
+        <select class="tbl-select" onchange="filterStatut(this.value)">
+          <option value="all">Tous les statuts</option>
+          <option value="en_attente_n1">En attente S1</option>
+          <option value="en_attente_n2">En attente S2</option>
+          <option value="approuve">À exécuter</option>
+          <option value="valide">Exécuté</option>
+          <option value="rejete">Rejeté</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Réf. / Date</th><th>Matériel</th><th>Qté</th><th>Demandeur</th><th>Destination</th><th>Statut / Validation</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="tbl-body">
+          ${demandes.map(d=>{
+            const st=STATUT_LABELS[d.statut]||{label:d.statut,cls:'badge-attente'};
+            const canAct=
+              (user.role==='chef_projet'&&d.statut==='en_attente_n1')||
+              (user.role==='directeur_operations'&&d.statut==='en_attente_n2')||
+              (user.role==='gestionnaire_stock'&&d.statut==='approuve')||
+              (user.role==='admin'&&['en_attente_n1','en_attente_n2','approuve'].includes(d.statut));
+            const isExec=d.statut==='approuve'&&(user.role==='gestionnaire_stock'||user.role==='admin');
+            return`<tr data-statut="${d.statut}" data-search="${(d.materiel_nom||'').toLowerCase()} ${(d.demandeur_nom||'').toLowerCase()} ${(d.destination||'').toLowerCase()}">
+              <td>
+                <div class="ref-num">#DEM-${String(d.id).padStart(4,'0')}</div>
+                <div class="ref-date">${fmtShort(d.cree_le)}</div>
+              </td>
+              <td>
+                <div class="prod-name">${d.materiel_nom||'—'}</div>
+                <div class="prod-ref">${d.materiel_id||''}</div>
+              </td>
+              <td class="qty-out">−${d.quantite}</td>
+              <td>
+                <div class="person-cell">
+                  <div class="av av-blue">${(d.demandeur_nom||'?').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}</div>
+                  <div class="person-name">${d.demandeur_nom||'—'}</div>
+                </div>
+              </td>
+              <td>
+                <div class="dest-main">${(d.destination||'—').split('—')[0]?.trim()}</div>
+                ${d.beneficiaire?`<div class="dest-sub">${d.beneficiaire}</div>`:''}
+              </td>
+              <td>
+                <span class="badge ${st.cls}">${st.label}</span>
+                ${d.valideur_n1_nom?`<div style="font-size:10px;color:var(--success);margin-top:3px;display:flex;align-items:center;gap:3px;"><i class="ti ti-check" style="font-size:10px;"></i>${d.valideur_n1_nom}</div>`:''}
+              </td>
+              <td>
+                ${isExec?`
+                  <button class="btn btn-sm btn-blue" onclick="agir(${d.id},'executer')">
+                    <i class="ti ti-package-export"></i> Exécuter
+                  </button>
+                `:canAct?`
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button class="btn btn-sm btn-green" onclick="agir(${d.id},'valider')">
+                      <i class="ti ti-check"></i> Valider
+                    </button>
+                    <button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border-color:var(--red-mid);" onclick="ouvrirRejet(${d.id})">
+                      <i class="ti ti-x"></i> Rejeter
+                    </button>
+                  </div>
+                `:`<span style="font-size:11px;color:var(--text-muted);">—</span>`}
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    if(actionId&&actionType) await agir(parseInt(actionId),actionType,true);
+  }catch(e){console.error(e);showToast('Erreur de chargement','error');}
+}
+
+function filterTable(q){
+  document.querySelectorAll('#tbl-body tr').forEach(tr=>{
+    tr.style.display=tr.dataset.search?.includes(q.toLowerCase())?'':'none';
+  });
+}
+function filterStatut(s){
+  document.querySelectorAll('#tbl-body tr').forEach(tr=>{
+    tr.style.display=(s==='all'||tr.dataset.statut===s)?'':'none';
+  });
+}
+function ouvrirRejet(id){
+  pendingRejetId=id;
+  document.getElementById('motif-rejet').value='';
+  document.getElementById('modal-rejet').classList.add('open');
+}
+async function confirmerRejet(){
+  const motif=document.getElementById('motif-rejet').value.trim();
+  if(!motif){showToast('Veuillez indiquer un motif de rejet.','error');return;}
+  document.getElementById('modal-rejet').classList.remove('open');
+  await agir(pendingRejetId,'rejeter',false,motif);
+}
+async function agir(id,action,fromEmail=false,motif=''){
+  try{
+    const res=await fetch(`${API}/api/demandes/${id}/valider`,{
+      method:'POST',
+      headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+      body:JSON.stringify({action,motif_rejet:motif}),
+    });
+    const data=await res.json();
+    if(data.ok){
+      showToast(data.message,'success');
+      setTimeout(loadDemandes,1000);
+      if(fromEmail)history.replaceState({},'','validation.html');
+    }else{showToast(data.error||'Erreur','error');}
+  }catch(e){showToast('Erreur réseau.','error');}
+}
+loadDemandes();
+</script>
+</body>
+</html>

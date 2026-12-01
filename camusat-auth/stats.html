@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statistiques — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 24px; }
+.chart-row   { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+.chart-card  { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+.chart-card h3 { font-size: 14px; font-weight: 700; color: var(--text-secondary); margin: 0 0 20px; text-transform: uppercase; letter-spacing: .5px; }
+.chart-wrap  { position: relative; height: 240px; }
+.top5-stat   { display: flex; flex-direction: column; gap: 12px; }
+.top5-stat-row { display: flex; align-items: center; gap: 10px; }
+.top5-stat-rank { width: 22px; height: 22px; border-radius: 50%; background: var(--red-light); color: var(--red); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.top5-stat-name { flex: 1; font-size: 13px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top5-stat-bar  { width: 80px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+.top5-stat-fill { height: 100%; background: var(--red); border-radius: 3px; transition: width .4s; }
+.top5-stat-val  { font-size: 12px; font-weight: 700; color: var(--text-secondary); min-width: 36px; text-align: right; }
+.alerte-table   { width: 100%; border-collapse: collapse; margin-top: 4px; }
+.alerte-table th { text-align: left; font-size: 11px; color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.alerte-table td { padding: 9px 10px; font-size: 13px; border-bottom: 1px solid var(--border-light, rgba(255,255,255,.05)); }
+.alerte-table tr:last-child td { border: none; }
+.stat-period  { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.period-btn   { padding: 5px 14px; border-radius: 20px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: all .15s; font-family: inherit; }
+.period-btn.active { background: var(--red); color: white; border-color: var(--red); }
+.section-title { font-size: 18px; font-weight: 800; color: var(--text-primary); margin: 0 0 4px; }
+.section-sub   { font-size: 13px; color: var(--text-muted); margin: 0 0 20px; }
+@media (max-width: 900px) { .chart-row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem("camusat_token");
+const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
+if (!_token || !_user) window.location.href = "login.html";
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('stats')}
+  <div class="main">
+    ${renderTopbar('Statistiques & Rapports', todayLabel(), `
+      <button class="btn btn-ghost btn-sm" onclick="exportStatsCSV()"><i class="ti ti-file-export"></i> Exporter</button>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab active" href="stats.html"><i class="ti ti-chart-bar"></i> Statistiques</a>
+      <a class="tab" href="historique.html"><i class="ti ti-arrows-exchange"></i> Historique</a>
+    </nav>
+    <main class="content">
+      <div class="stats-grid" id="kpi-stats"></div>
+
+      <h2 class="section-title">Activité des mouvements</h2>
+      <p class="section-sub">Entrées et sorties sur les 7 derniers jours</p>
+      <div class="chart-row">
+        <div class="chart-card">
+          <h3>Mouvements journaliers (7 jours)</h3>
+          <div class="chart-wrap"><canvas id="chart-7j"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>Répartition sorties / entrées</h3>
+          <div class="chart-wrap" style="height:220px;"><canvas id="chart-pie"></canvas></div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Top matériels sortants</h2>
+      <p class="section-sub">Les 5 matériels les plus demandés ce mois</p>
+      <div class="chart-row" style="grid-template-columns:1fr 1fr;">
+        <div class="chart-card">
+          <h3>Classement quantités sortantes</h3>
+          <div id="top5-list" class="top5-stat"></div>
+        </div>
+        <div class="chart-card">
+          <h3>Comparatif horizontal</h3>
+          <div class="chart-wrap"><canvas id="chart-top5h"></canvas></div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Alertes stock bas</h2>
+      <p class="section-sub">Matériels en dessous du seuil d'alerte</p>
+      <div class="chart-card" style="margin-bottom:24px;">
+        <table class="alerte-table">
+          <thead><tr><th>Matériel</th><th>Réf.</th><th>Stock actuel</th><th>Seuil</th><th>Manque</th><th>Statut</th></tr></thead>
+          <tbody id="alertes-body"><tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Chargement…</td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+`;
+
+let _stats = null, _alertes = [], chartInstMap = {};
+
+function destroyChart(id) {
+  if (chartInstMap[id]) { chartInstMap[id].destroy(); delete chartInstMap[id]; }
+}
+
+async function loadStats() {
+  const h = { 'Authorization': `Bearer ${_token}` };
+  const soc = getSociete();
+  const [r1, r2] = await Promise.all([
+    fetch(`${API}/api/stats?societe=${soc}`, { headers: h }),
+    fetch(`${API}/api/stock-alerte?societe=${soc}`, { headers: h }),
+  ]);
+  if (r1.status === 401) { handleUnauthorized(); return; }
+  _stats   = await r1.json();
+  const dA = await r2.json();
+  _alertes = dA.ok ? dA.alertes : [];
+
+  const s = _stats;
+  const fv = v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'k' : String(v||0);
+
+  // KPI cards
+  document.getElementById('kpi-stats').innerHTML = [
+    { icon:'ti-box',           val:s.total_materiels, lbl:'Références en stock',   cls:'green',  sub:`${s.valeur_stock||0} unités totales` },
+    { icon:'ti-arrow-up-circle', val:s.sorties_30j,   lbl:'Sorties (30 jours)',    cls:'red',    sub:`${s.entrees_30j||0} entrées` },
+    { icon:'ti-alert-triangle',  val:s.alertes_stock, lbl:'Alertes stock bas',     cls:s.alertes_stock>0?'red':'green', sub:s.alertes_stock>0?'⚠ Réapprovisionnement':'✓ Stocks OK' },
+    { icon:'ti-clipboard-list',  val:s.demandes_pending, lbl:'Demandes en attente',cls:'orange', sub:'à valider / traiter' },
+  ].map(k=>`
+    <div class="kpi-card ${k.cls}">
+      <div class="kpi-top">
+        <div><div class="kpi-val">${fv(k.val)}</div><div class="kpi-lbl">${k.lbl}</div></div>
+        <div class="kpi-icon ${k.cls}"><i class="ti ${k.icon}"></i></div>
+      </div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+
+  // Graphe 7 jours
+  const days    = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d.toISOString().slice(0,10);});
+  const sorties = days.map(j=>{const r=s.mv7d.find(m=>m.jour===j&&m.type==='sortie');return r?r.total_qte:0;});
+  const entrees = days.map(j=>{const r=s.mv7d.find(m=>m.jour===j&&m.type==='entree');return r?r.total_qte:0;});
+  const labels  = days.map(d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}));
+
+  destroyChart('chart-7j');
+  chartInstMap['chart-7j'] = new Chart(document.getElementById('chart-7j'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      {label:'Sorties',data:sorties,backgroundColor:'rgba(227,30,36,.75)',borderRadius:5,borderSkipped:false},
+      {label:'Entrées',data:entrees,backgroundColor:'rgba(34,197,94,.6)',borderRadius:5,borderSkipped:false},
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{color:'#9ca3af',font:{size:11}}},tooltip:{mode:'index',intersect:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b7280',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b7280',font:{size:11}},beginAtZero:true},
+      }
+    }
+  });
+
+  // Pie sorties/entrées
+  const totS = sorties.reduce((a,v)=>a+v,0);
+  const totE = entrees.reduce((a,v)=>a+v,0);
+  destroyChart('chart-pie');
+  chartInstMap['chart-pie'] = new Chart(document.getElementById('chart-pie'), {
+    type:'doughnut',
+    data:{
+      labels:['Sorties','Entrées'],
+      datasets:[{data:[totS,totE],backgroundColor:['rgba(227,30,36,.8)','rgba(34,197,94,.7)'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'65%',
+      plugins:{legend:{position:'bottom',labels:{color:'#9ca3af',font:{size:12},padding:14}},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.parsed}`}}}
+    }
+  });
+
+  // Top 5 liste
+  const top5 = s.top5 || [];
+  const mx   = top5.length ? top5[0].total : 1;
+  document.getElementById('top5-list').innerHTML = top5.length
+    ? top5.map((t,i)=>`
+        <div class="top5-stat-row">
+          <div class="top5-stat-rank">${i+1}</div>
+          <div class="top5-stat-name" title="${t.materiel_nom}">${t.materiel_nom}</div>
+          <div class="top5-stat-bar"><div class="top5-stat-fill" style="width:${Math.round(t.total/mx*100)}%"></div></div>
+          <div class="top5-stat-val">${t.total} u.</div>
+        </div>`).join('')
+    : '<p style="color:var(--text-muted);font-size:13px;">Aucune sortie ce mois.</p>';
+
+  // Top 5 graphe horizontal
+  destroyChart('chart-top5h');
+  chartInstMap['chart-top5h'] = new Chart(document.getElementById('chart-top5h'), {
+    type:'bar',
+    data:{
+      labels:top5.map(t=>t.materiel_nom.length>20?t.materiel_nom.slice(0,20)+'…':t.materiel_nom),
+      datasets:[{data:top5.map(t=>t.total),backgroundColor:'rgba(227,30,36,.7)',borderRadius:4,borderSkipped:false}]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.parsed.x} unités`}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b7280',font:{size:11}},beginAtZero:true},
+        y:{grid:{display:false},ticks:{color:'#9ca3af',font:{size:11}}},
+      }
+    }
+  });
+
+  // Tableau alertes
+  const tbody = document.getElementById('alertes-body');
+  if (!_alertes.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--success);padding:20px;">
+      <i class="ti ti-circle-check" style="font-size:20px;vertical-align:middle;margin-right:6px;"></i>Aucune alerte — tous les stocks sont suffisants.</td></tr>`;
+  } else {
+    tbody.innerHTML = _alertes.map(m=>{
+      const danger = m.qte === 0;
+      return `<tr>
+        <td><strong>${m.nom}</strong></td>
+        <td><span style="font-family:monospace;font-size:11px;background:var(--border);padding:1px 7px;border-radius:4px;color:var(--text-secondary)">${m.ref||'—'}</span></td>
+        <td><span style="font-weight:700;color:${danger?'var(--red)':'#b96c00'}">${m.qte} ${m.unite||'U'}</span></td>
+        <td style="color:var(--text-muted);">${m.seuil}</td>
+        <td><span style="color:var(--red);font-weight:700;">-${m.manque}</span></td>
+        <td><span class="badge badge-${danger?'danger':'bas'}">${danger?'Épuisé':'Stock bas'}</span></td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+function exportStatsCSV() {
+  if (!_stats) return;
+  const rows = [['Indicateur','Valeur']];
+  const s = _stats;
+  rows.push(['Total matériels',s.total_materiels]);
+  rows.push(['Alertes stock bas',s.alertes_stock]);
+  rows.push(['Sorties (30 jours)',s.sorties_30j]);
+  rows.push(['Entrées (30 jours)',s.entrees_30j]);
+  rows.push(['Demandes en attente',s.demandes_pending]);
+  rows.push(['']);
+  rows.push(['Matériel','Sorties ce mois']);
+  (s.top5||[]).forEach(t=>rows.push([t.materiel_nom, t.total]));
+  rows.push(['']);
+  rows.push(['Alerte — Matériel','Réf.','Stock','Seuil','Manque']);
+  _alertes.forEach(a=>rows.push([a.nom, a.ref||'—', a.qte, a.seuil, a.manque]));
+  const csv = rows.map(r=>r.join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,﻿' + encodeURIComponent(csv);
+  a.download = `camusat_stats_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast('Rapport CSV exporté.', 'success');
+}
+
+loadStats();
+</script>
+</body>
+</html>

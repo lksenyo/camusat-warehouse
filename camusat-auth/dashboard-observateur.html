@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Suivi — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const token = localStorage.getItem('camusat_token');
+const user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!token || !user) window.location.href = 'login.html';
+
+const ROLE_LABELS = {
+  admin:'Administrateur', gestionnaire_stock:'Gestionnaire de Stock',
+  chef_projet:'Chef Projet ESCO (S1)', directeur_operations:'Directeur des Opérations (S2)',
+  fme:'FME', regional_manager:'Régional Manager', backoffice:'Backoffice',
+  responsable_visibilite:'Responsable Visibilité', superviseur_esco:'Superviseur ESCO',
+  observateur:'Observateur',
+};
+
+const STATUT_INFO = {
+  en_attente_n1: { label:'En attente S1',         cls:'badge-attente' },
+  en_attente_n2: { label:'En attente S2',         cls:'badge-attente' },
+  approuve:      { label:'Approuvé — À exécuter', cls:'badge-ok'      },
+  valide:        { label:'Exécuté',               cls:'badge-valide'  },
+  rejete:        { label:'Rejeté',                cls:'badge-annule'  },
+};
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('observateur')}
+  <div class="main">
+    <div class="stripe"></div>
+    <header class="topbar">
+      <div>
+        <div class="topbar-title">Tableau de bord — Suivi</div>
+        <div class="topbar-sub">${todayLabel()} · Observateur</div>
+      </div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
+        <button class="btn-icon" onclick="loadAll()" title="Actualiser"><i class="ti ti-refresh"></i></button>
+        <button class="btn-icon" onclick="logout()" title="Déconnexion"><i class="ti ti-logout"></i></button>
+      </div>
+    </header>
+    <nav class="tabs">
+      <a class="tab active"><i class="ti ti-layout-dashboard"></i> Vue globale</a>
+      <a class="tab" href="suivi-demandes.html"><i class="ti ti-clipboard-list"></i> Demandes</a>
+    </nav>
+    <main class="content">
+      <div class="kpi-row" id="kpi-row">
+        <div class="kpi"><div class="kpi-icon blue"><i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i></div><div><div class="kpi-val">…</div><div class="kpi-lbl">Chargement</div></div></div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <div class="card-head"><h3><i class="ti ti-clipboard-list"></i> Demandes récentes</h3></div>
+          <div id="demandes-wrap" style="padding:20px;text-align:center;color:var(--text-muted);">Chargement…</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3><i class="ti ti-alert-triangle"></i> Alertes stock bas</h3></div>
+          <div class="card-body" style="padding:10px 16px;" id="alertes-wrap">Chargement…</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3><i class="ti ti-chart-bar"></i> Répartition des demandes par statut</h3></div>
+        <div class="card-body" id="stats-wrap">Chargement…</div>
+      </div>
+    </main>
+  </div>
+`;
+
+async function loadAll() {
+  try {
+    const res  = await fetch(`${API}/api/demandes?societe=${getSociete()}`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (!data.ok) { handleUnauthorized(); return; }
+    const demandes = data.demandes;
+
+    // KPIs
+    const total    = demandes.length;
+    const enAttente = demandes.filter(d => ['en_attente_n1','en_attente_n2'].includes(d.statut)).length;
+    const approuves = demandes.filter(d => ['approuve','valide'].includes(d.statut)).length;
+    const rejetes   = demandes.filter(d => d.statut === 'rejete').length;
+    const totalStock = CAMUSAT_DATA.materiels.reduce((s,m) => s+m.qte, 0);
+
+    document.getElementById('kpi-row').innerHTML = `
+      <div class="kpi"><div class="kpi-icon blue"><i class="ti ti-clipboard-list"></i></div><div><div class="kpi-val">${total}</div><div class="kpi-lbl">Total demandes</div></div></div>
+      <div class="kpi"><div class="kpi-icon orange"><i class="ti ti-clock"></i></div><div><div class="kpi-val">${enAttente}</div><div class="kpi-lbl">En attente</div></div></div>
+      <div class="kpi"><div class="kpi-icon green"><i class="ti ti-circle-check"></i></div><div><div class="kpi-val">${approuves}</div><div class="kpi-lbl">Approuvées</div></div></div>
+      <div class="kpi"><div class="kpi-icon red"><i class="ti ti-x-circle"></i></div><div><div class="kpi-val">${rejetes}</div><div class="kpi-lbl">Rejetées</div></div></div>
+    `;
+
+    // Demandes récentes
+    const recentes = demandes.slice(0, 8);
+    document.getElementById('demandes-wrap').innerHTML = recentes.length ? `
+      <table>
+        <thead><tr><th>Réf.</th><th>Matériel</th><th>Qté</th><th>Demandeur</th><th>Statut</th></tr></thead>
+        <tbody>
+          ${recentes.map(d => {
+            const st = STATUT_INFO[d.statut] || { label: d.statut, cls: 'badge-attente' };
+            return `<tr>
+              <td><div class="ref-num">#DEM-${String(d.id).padStart(4,'0')}</div><div class="ref-date">${fmtShort(d.cree_le)}</div></td>
+              <td><div class="prod-name">${d.materiel_nom}</div></td>
+              <td style="font-weight:700;color:var(--red);">-${d.quantite}</td>
+              <td style="font-size:12px;">${d.demandeur_nom || '—'}</td>
+              <td><span class="badge ${st.cls}">${st.label}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    ` : `<div class="empty-state"><i class="ti ti-clipboard-list"></i><p>Aucune demande</p></div>`;
+
+    // Alertes
+    const alertes = getAlertes();
+    document.getElementById('alertes-wrap').innerHTML = alertes.length ? `
+      <div class="alert-list">
+        ${alertes.slice(0,5).map(m => `
+          <div class="alert-row">
+            <div class="al-dot ${m.qte===0?'danger':'warning'}"></div>
+            <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">Stock: ${m.qte} · Seuil: ${m.seuil}</div></div>
+            <div class="al-qty ${m.qte===0?'danger':'warning'}">${m.qte}</div>
+          </div>`).join('')}
+      </div>
+    ` : `<div style="text-align:center;padding:20px;color:var(--success);"><i class="ti ti-circle-check" style="font-size:28px;display:block;margin-bottom:8px;"></i>Aucune alerte</div>`;
+
+    // Stats par statut
+    const statuts = ['en_attente_n1','en_attente_n2','approuve','valide','rejete'];
+    const labels  = ['En attente S1','En attente S2','Approuvé','Exécuté','Rejeté'];
+    const counts  = statuts.map(s => demandes.filter(d => d.statut === s).length);
+    const maxCount = Math.max(...counts, 1);
+    document.getElementById('stats-wrap').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${statuts.map((s,i) => `
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div style="width:130px;font-size:12px;color:var(--text-secondary);">${labels[i]}</div>
+            <div style="flex:1;height:20px;background:var(--border);border-radius:4px;overflow:hidden;">
+              <div style="height:100%;width:${Math.round(counts[i]/maxCount*100)}%;background:var(--blue);border-radius:4px;transition:width .3s;"></div>
+            </div>
+            <div style="width:30px;text-align:right;font-weight:700;font-size:13px;">${counts[i]}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+  } catch(e) { console.error(e); }
+}
+
+function logout() {
+  fetch(`${API}/api/logout`, { method:'POST', headers:{ Authorization:`Bearer ${token}` } });
+  localStorage.removeItem('camusat_token');
+  localStorage.removeItem('camusat_user');
+  window.location.href = 'login.html';
+}
+
+loadAll();
+</script>
+<style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+</body>
+</html>

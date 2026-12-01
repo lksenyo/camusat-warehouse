@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; margin-bottom:20px; }
+.kpi-card { background:var(--bg-secondary); border:1px solid var(--border); border-radius:12px;
+            padding:18px 20px; display:flex; flex-direction:column; gap:10px;
+            position:relative; overflow:hidden; transition:transform .15s,box-shadow .15s; }
+.kpi-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.3); }
+.kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+.kpi-card.red::before    { background:var(--red); }
+.kpi-card.green::before  { background:var(--success); }
+.kpi-card.blue::before   { background:#4f8ef7; }
+.kpi-card.orange::before { background:#f59e0b; }
+.kpi-top { display:flex; justify-content:space-between; align-items:flex-start; }
+.kpi-icon { width:42px; height:42px; border-radius:10px; display:flex; align-items:center;
+            justify-content:center; font-size:20px; flex-shrink:0; }
+.kpi-icon.red    { background:rgba(230,57,36,.15);  color:var(--red); }
+.kpi-icon.green  { background:rgba(34,197,94,.15);  color:var(--success); }
+.kpi-icon.blue   { background:rgba(79,142,247,.15); color:#4f8ef7; }
+.kpi-icon.orange { background:rgba(245,158,11,.15); color:#f59e0b; }
+.kpi-val { font-size:28px; font-weight:800; color:var(--text); letter-spacing:-1px; }
+.kpi-lbl { font-size:12px; color:var(--text-muted); font-weight:500; }
+.kpi-sub { font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px; }
+.up   { color:var(--success); }
+.down { color:var(--red); }
+
+.dash-row  { display:grid; grid-template-columns:1fr 340px; gap:14px; margin-bottom:14px; }
+.dash-row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media(max-width:900px){ .dash-row,.dash-row2{ grid-template-columns:1fr; } }
+
+.chart-card { background:var(--bg-secondary); border:1px solid var(--border); border-radius:12px; padding:18px 20px; }
+.chart-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.chart-head h3 { font-size:14px; font-weight:700; color:var(--text); margin:0; display:flex; align-items:center; gap:8px; }
+
+.alert-list { display:flex; flex-direction:column; }
+.alert-row  { display:flex; align-items:center; gap:10px; padding:10px 16px;
+              border-bottom:1px solid rgba(255,255,255,.04); cursor:pointer; transition:background .15s; }
+.alert-row:hover { background:rgba(255,255,255,.03); }
+.al-dot  { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.al-dot.danger  { background:var(--red); }
+.al-dot.warning { background:#f59e0b; }
+.al-info { flex:1; min-width:0; }
+.al-name { font-size:12.5px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.al-sub  { font-size:11px; color:var(--text-muted); }
+.al-qty  { font-size:13px; font-weight:800; flex-shrink:0; }
+.al-qty.danger  { color:var(--red); }
+.al-qty.warning { color:#f59e0b; }
+
+.top5-row  { display:flex; flex-direction:column; gap:12px; padding:4px 0; }
+.top5-item { display:flex; flex-direction:column; gap:4px; }
+.top5-label{ display:flex; justify-content:space-between; font-size:12px; color:var(--text); }
+.top5-bar  { height:6px; background:rgba(255,255,255,.08); border-radius:3px; overflow:hidden; }
+.top5-fill { height:100%; background:var(--red); border-radius:3px; transition:width .8s ease; }
+
+.mv-row  { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid rgba(255,255,255,.04); }
+.mv-type { width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.mv-type.in  { background:rgba(34,197,94,.15);  color:var(--success); }
+.mv-type.out { background:rgba(230,57,36,.15);   color:var(--red); }
+.mv-info { flex:1; min-width:0; }
+.mv-nom  { font-size:12.5px; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mv-sub  { font-size:11px; color:var(--text-muted); }
+.mv-qty  { font-size:13px; font-weight:700; flex-shrink:0; }
+.qty-in  { color:var(--success); }
+.qty-out { color:var(--red); }
+
+.skel { background:linear-gradient(90deg,rgba(255,255,255,.05) 25%,rgba(255,255,255,.1) 50%,rgba(255,255,255,.05) 75%);
+        background-size:200% 100%; animation:skel-shine 1.4s infinite; border-radius:6px; }
+@keyframes skel-shine { to { background-position:-200% 0; } }
+
+.quick-actions { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
+.qa-btn { background:var(--bg-secondary); border:1px solid var(--border); border-radius:10px;
+          padding:14px 12px; text-align:center; text-decoration:none; color:var(--text);
+          display:flex; flex-direction:column; align-items:center; gap:8px;
+          font-size:12px; font-weight:600; transition:all .15s; }
+.qa-btn:hover { border-color:var(--red); background:rgba(230,57,36,.06); transform:translateY(-1px); }
+.qa-btn i { font-size:24px; color:var(--red); }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem('camusat_token');
+const _user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
+if (!_token || !_user) { window.location.href = 'login.html'; }
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('index')}
+  <div class="main">
+    ${renderTopbar('Dashboard', todayLabel(), `
+      <a class="btn btn-ghost btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+      <a class="btn btn-red btn-sm" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab active"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+      <a class="tab" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée</a>
+      <a class="tab" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+      <a class="tab" href="stats.html"><i class="ti ti-chart-bar"></i> Statistiques</a>
+    </nav>
+    <main class="content">
+
+      <div class="kpi-grid" id="kpi-grid">
+        ${[1,2,3,4,5].map(()=>`
+          <div class="kpi-card">
+            <div class="skel" style="height:42px;width:42px;border-radius:10px;"></div>
+            <div class="skel" style="height:28px;width:80px;margin-top:6px;"></div>
+            <div class="skel" style="height:12px;width:120px;margin-top:6px;"></div>
+          </div>`).join('')}
+      </div>
+
+      <div class="card fade-in" style="margin-bottom:14px;">
+        <div class="card-head"><h3><i class="ti ti-zap"></i> Actions rapides</h3></div>
+        <div class="card-body" style="padding:14px 20px 18px;">
+          <div class="quick-actions">
+            <a class="qa-btn" href="sortie.html"><i class="ti ti-arrow-up-circle"></i>Sortie de stock</a>
+            <a class="qa-btn" href="entree.html"><i class="ti ti-arrow-down-circle"></i>Entrée de stock</a>
+            <a class="qa-btn" href="stock-base.html"><i class="ti ti-building-store"></i>Stock Base</a>
+            <a class="qa-btn" href="historique.html"><i class="ti ti-history"></i>Historique</a>
+            <a class="qa-btn" href="materiels.html"><i class="ti ti-box"></i>Matériels</a>
+            ${_user?.role==='admin' ? `<a class="qa-btn" href="gestion-droits.html"><i class="ti ti-shield-check"></i>Droits accès</a>` : ''}
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-row">
+        <div class="chart-card fade-in">
+          <div class="chart-head">
+            <h3><i class="ti ti-chart-bar" style="color:var(--red)"></i> Activité — 7 derniers jours</h3>
+            <div style="display:flex;gap:14px;font-size:11px;color:var(--text-muted);">
+              <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--red);display:inline-block;"></span>Sorties</span>
+              <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--success);display:inline-block;"></span>Entrées</span>
+            </div>
+          </div>
+          <canvas id="chart-activite" height="180"></canvas>
+        </div>
+        <div class="chart-card fade-in">
+          <div class="chart-head">
+            <h3><i class="ti ti-alert-triangle" style="color:#f59e0b"></i> Alertes stock bas</h3>
+            <a href="materiels.html" style="font-size:11px;color:var(--red);text-decoration:none;">Tout voir →</a>
+          </div>
+          <div id="alertes-dash">
+            ${[1,2,3].map(()=>`<div class="skel" style="height:44px;margin-bottom:6px;border-radius:8px;"></div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-row2">
+        <div class="chart-card fade-in">
+          <div class="chart-head">
+            <h3><i class="ti ti-trophy" style="color:#f59e0b"></i> Top 5 matériels sortis (30j)</h3>
+          </div>
+          <div class="top5-row" id="top5-dash">
+            ${[1,2,3,4,5].map(()=>`<div class="skel" style="height:30px;border-radius:6px;"></div>`).join('')}
+          </div>
+        </div>
+        <div class="chart-card fade-in">
+          <div class="chart-head">
+            <h3><i class="ti ti-history" style="color:var(--red)"></i> Derniers mouvements</h3>
+            <a href="historique.html" style="font-size:11px;color:var(--red);text-decoration:none;">Tout voir →</a>
+          </div>
+          <div id="recent-dash" style="margin:0 -20px;">
+            ${[1,2,3,4].map(()=>`
+              <div style="display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.04);">
+                <div class="skel" style="width:28px;height:28px;border-radius:8px;flex-shrink:0;"></div>
+                <div style="flex:1;"><div class="skel" style="height:13px;width:75%;margin-bottom:5px;"></div><div class="skel" style="height:10px;width:50%;"></div></div>
+                <div class="skel" style="width:32px;height:16px;"></div>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+`;
+
+let chartInst = null;
+
+async function loadDashboard() {
+  const headers = { Authorization: `Bearer ${_token}` };
+  const [r1, r2, r3] = await Promise.all([
+    fetch(`${API}/api/stats`,                                        { headers }),
+    fetch(`${API}/api/mouvements?limit=8&societe=${getSociete()}`,   { headers }),
+    fetch(`${API}/api/stock-alerte?societe=${getSociete()}`,         { headers }),
+  ]);
+  const [dS, dM, dMat] = await Promise.all([r1.json(), r2.json(), r3.json()]);
+
+  // KPI
+  if (dS.ok) {
+    const s = dS.stats;
+    const fv = v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? (v/1e3).toFixed(0)+'k' : String(v);
+    document.getElementById('kpi-grid').innerHTML = `
+      <div class="kpi-card green">
+        <div class="kpi-top">
+          <div><div class="kpi-val">${s.total_materiels}</div><div class="kpi-lbl">Types de matériels</div></div>
+          <div class="kpi-icon green"><i class="ti ti-box"></i></div>
+        </div>
+        <div class="kpi-sub">références en stock</div>
+      </div>
+      <div class="kpi-card ${s.alertes_stock>0?'red':'green'}">
+        <div class="kpi-top">
+          <div><div class="kpi-val">${s.alertes_stock}</div><div class="kpi-lbl">Alertes stock bas</div></div>
+          <div class="kpi-icon ${s.alertes_stock>0?'red':'green'}"><i class="ti ti-alert-triangle"></i></div>
+        </div>
+        <div class="kpi-sub ${s.alertes_stock>0?'down':'up'}">${s.alertes_stock>0?'⚠ Réapprovisionnement requis':'✓ Tous les stocks OK'}</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-top">
+          <div><div class="kpi-val">${fv(s.valeur_stock)}</div><div class="kpi-lbl">Quantité totale</div></div>
+          <div class="kpi-icon blue"><i class="ti ti-stack"></i></div>
+        </div>
+        <div class="kpi-sub">unités en stock toutes réf.</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-top">
+          <div><div class="kpi-val">${s.sorties_30j}</div><div class="kpi-lbl">Sorties (30 jours)</div></div>
+          <div class="kpi-icon red"><i class="ti ti-arrow-up-circle"></i></div>
+        </div>
+        <div class="kpi-sub">${s.entrees_30j} entrées · ${s.mouvements_mois} total</div>
+      </div>
+      <div class="kpi-card orange">
+        <div class="kpi-top">
+          <div><div class="kpi-val">${s.demandes_pending}</div><div class="kpi-lbl">Demandes en attente</div></div>
+          <div class="kpi-icon orange"><i class="ti ti-clipboard-list"></i></div>
+        </div>
+        <div class="kpi-sub">à valider / traiter</div>
+      </div>`;
+
+    // Graphe 7j
+    const days = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return d.toISOString().slice(0,10);});
+    const sorties = days.map(j=>{const r=dS.mv7d.find(m=>m.jour===j&&m.type==='sortie');return r?r.total_qte:0;});
+    const entrees = days.map(j=>{const r=dS.mv7d.find(m=>m.jour===j&&m.type==='entree');return r?r.total_qte:0;});
+    const labels  = days.map(d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'}));
+    if (chartInst) chartInst.destroy();
+    chartInst = new Chart(document.getElementById('chart-activite'), {
+      type:'bar',
+      data:{ labels, datasets:[
+        {label:'Sorties',data:sorties,backgroundColor:'rgba(230,57,36,.75)',borderRadius:4,borderSkipped:false},
+        {label:'Entrées',data:entrees,backgroundColor:'rgba(34,197,94,.6)',borderRadius:4,borderSkipped:false},
+      ]},
+      options:{
+        responsive:true,maintainAspectRatio:true,
+        plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}},
+        scales:{
+          x:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#6b7280',font:{size:11}}},
+          y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'#6b7280',font:{size:11}},beginAtZero:true},
+        }
+      }
+    });
+
+    // Top 5
+    const top5 = dS.top5;
+    const mx = top5.length ? top5[0].total : 1;
+    document.getElementById('top5-dash').innerHTML = top5.length
+      ? top5.map((t,i)=>`
+          <div class="top5-item">
+            <div class="top5-label"><span>${i+1}. ${t.materiel_nom}</span><strong>${t.total} u.</strong></div>
+            <div class="top5-bar"><div class="top5-fill" style="width:${Math.round(t.total/mx*100)}%"></div></div>
+          </div>`).join('')
+      : '<div class="empty-state" style="padding:20px;"><p>Aucune sortie ce mois</p></div>';
+  }
+
+  // Alertes stock critique (#38)
+  if (dMat.ok) {
+    const al = dMat.alertes || [];
+    document.getElementById('alertes-dash').innerHTML = !al.length
+      ? `<div class="empty-state" style="padding:24px;"><i class="ti ti-circle-check" style="font-size:36px;color:var(--success);opacity:1;"></i><p style="margin:8px 0 0;">Aucune alerte</p></div>`
+      : '<div class="alert-list">'+al.slice(0,8).map(m=>{
+          const l=m.qte===0?'danger':'warning';
+          const manque = m.manque > 0 ? ` · Manque: <strong>${m.manque}</strong>` : '';
+          return `<div class="alert-row" onclick="window.location.href='materiels.html'">
+            <div class="al-dot ${l}"></div>
+            <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">Réf: ${m.ref||'—'} · Seuil: ${m.seuil}${manque}</div></div>
+            <div class="al-qty ${l}">${m.qte} ${m.unite||'U'}</div>
+          </div>`;}).join('')+'</div>';
+  }
+
+  // Derniers mouvements
+  if (dM.ok) {
+    document.getElementById('recent-dash').innerHTML = !dM.mouvements.length
+      ? '<div class="empty-state" style="padding:20px;"><p>Aucun mouvement</p></div>'
+      : dM.mouvements.map(mv=>{
+          const out = mv.type==='sortie';
+          const d   = mv.date?new Date(mv.date.replace(' ','T')):null;
+          const ds  = d?d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
+          return `<div class="mv-row">
+            <div class="mv-type ${out?'out':'in'}"><i class="ti ${out?'ti-arrow-up-circle':'ti-arrow-down-circle'}"></i></div>
+            <div class="mv-info"><div class="mv-nom">${mv.materiel_nom||'—'}</div><div class="mv-sub">${ds} · ${mv.beneficiaire||mv.responsable||'—'}</div></div>
+            <div class="mv-qty ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</div>
+          </div>`;}).join('');
+  }
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

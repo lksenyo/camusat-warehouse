@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Choisir une société — Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: var(--bg, #0a0f1e);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Inter', system-ui, sans-serif;
+    padding: 24px;
+  }
+  .particles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .particle  { position: absolute; width: 2px; height: 2px; background: rgba(255,255,255,.18); border-radius: 50%; animation: float linear infinite; }
+  @keyframes float { 0%{transform:translateY(100vh) rotate(0deg);opacity:0} 10%{opacity:1} 90%{opacity:.4} 100%{transform:translateY(-100px) rotate(720deg);opacity:0} }
+
+  .wrapper {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 40px; width: 100%; max-width: 680px;
+  }
+  .header { text-align: center; }
+  .header h1 {
+    font-size: 26px; font-weight: 800; color: #fff;
+    letter-spacing: -.5px; margin-bottom: 8px;
+  }
+  .header p { font-size: 14px; color: rgba(255,255,255,.4); line-height: 1.6; }
+  .user-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 100px; padding: 6px 14px; font-size: 13px; color: rgba(255,255,255,.55);
+    margin-top: 12px;
+  }
+  .user-badge i { font-size: 15px; color: rgba(255,255,255,.35); }
+
+  .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    width: 100%;
+  }
+  .card {
+    position: relative;
+    border: 2px solid rgba(255,255,255,.08);
+    border-radius: 20px;
+    overflow: hidden;
+    cursor: pointer;
+    text-decoration: none;
+    transition: border-color .2s, transform .2s, box-shadow .2s;
+    aspect-ratio: 4/3;
+    min-height: 200px;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+  }
+  .card.camusat:hover { border-color: #e31e24; box-shadow: 0 20px 50px rgba(227,30,36,.3); }
+  .card.aktivco:hover { border-color: #f06b00; box-shadow: 0 20px 50px rgba(240,107,0,.3); }
+
+  /* Fond blanc pour faire ressortir les logos */
+  .card-bg {
+    position: absolute; inset: 0;
+    background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px;
+    transition: transform .3s;
+  }
+  .card:hover .card-bg { transform: scale(1.04); }
+
+  .card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .card-overlay { display: none; }
+  .card-label { display: none; }
+
+  .logout-link {
+    font-size: 12px; color: rgba(255,255,255,.25);
+    text-decoration: none; display: flex; align-items: center; gap: 5px;
+    transition: color .2s;
+    cursor: pointer; background: none; border: none; font-family: inherit;
+  }
+  .logout-link:hover { color: rgba(255,255,255,.55); }
+
+  @media (max-width: 500px) {
+    .cards { grid-template-columns: 1fr; }
+    .card { min-height: 160px; }
+  }
+</style>
+</head>
+<body>
+<div class="particles" id="particles"></div>
+
+<div class="wrapper">
+  <div class="header">
+    <h1>Choisir une société</h1>
+    <p>Sélectionnez le stock sur lequel vous souhaitez travailler</p>
+    <div class="user-badge" id="user-badge">
+      <i class="ti ti-user"></i>
+      <span id="user-name">…</span>
+    </div>
+  </div>
+
+  <div class="cards">
+    <a class="card camusat" href="#" onclick="select('camusat'); return false;">
+      <div class="card-bg"><img src="img/logo-camusat.png" alt="CAMUSAT"></div>
+      <div class="card-overlay"><span class="card-label">Stock CAMUSAT</span></div>
+    </a>
+    <a class="card aktivco" href="#" onclick="select('aktivco'); return false;">
+      <div class="card-bg"><img src="img/logo-aktivco.png" alt="AKTIVCO"></div>
+      <div class="card-overlay"><span class="card-label">Stock AKTIVCO</span></div>
+    </a>
+  </div>
+
+  <button class="logout-link" onclick="logout()">
+    <i class="ti ti-logout"></i>
+    Se déconnecter
+  </button>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+// Vérifier la session
+(function() {
+  const token = localStorage.getItem('camusat_token');
+  const userStr = localStorage.getItem('camusat_user');
+  if (!token || !userStr) {
+    window.location.href = 'login.html';
+    return;
+  }
+  const u = JSON.parse(userStr);
+  document.getElementById('user-name').textContent = u.nom || u.email || 'Utilisateur';
+})();
+
+// Particules décoratives
+(function() {
+  const p = document.getElementById('particles');
+  for (let i = 0; i < 25; i++) {
+    const d = document.createElement('div');
+    d.className = 'particle';
+    d.style.cssText = `left:${Math.random()*100}%;animation-duration:${8+Math.random()*14}s;animation-delay:${Math.random()*8}s;width:${1+Math.random()*2}px;height:${1+Math.random()*2}px;opacity:${.1+Math.random()*.2}`;
+    p.appendChild(d);
+  }
+})();
+
+function getRedirect(role) {
+  const map = {
+    admin: 'admin.html',
+    gestionnaire_stock: 'index.html',
+    chef_projet: 'validation.html',
+    directeur_operations: 'validation.html',
+    observateur: 'dashboard-observateur.html',
+  };
+  return map[role] || 'mes-demandes.html';
+}
+
+function select(societe) {
+  localStorage.setItem('camusat_societe', societe);
+  const userStr = localStorage.getItem('camusat_user');
+  const u = userStr ? JSON.parse(userStr) : {};
+  window.location.href = getRedirect(u.role);
+}
+
+function logout() {
+  localStorage.removeItem('camusat_token');
+  localStorage.removeItem('camusat_user');
+  localStorage.removeItem('camusat_societe');
+  window.location.href = 'login.html';
+}
+</script>
+</body>
+</html>

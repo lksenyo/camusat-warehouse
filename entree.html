@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrée de stock — Camusat BF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+// Auth guard
+const _token = localStorage.getItem("camusat_token");
+const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
+if (!_token || !_user) { window.location.href = "login.html"; }
+if (!["admin","gestionnaire_stock"].includes(_user?.role)) {
+  alert("Accès réservé aux gestionnaires de stock."); window.location.href = "index.html";
+}
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+let allMateriels = [];
+let recentEntrees = [];
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('entree')}
+  <div class="main">
+    ${renderTopbar('Entrée de stock', todayLabel(), `
+      <a class="btn btn-ghost btn-sm" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+      <a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Faire une sortie</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+      <a class="tab active"><i class="ti ti-arrow-down-circle"></i> Entrée</a>
+      <a class="tab" href="historique.html"><i class="ti ti-history"></i> Historique</a>
+    </nav>
+    <main class="content">
+      <div class="row2" style="align-items:start;">
+        <div class="form-card fade-in">
+          <div class="form-head">
+            <h2><i class="ti ti-arrow-down-circle" style="color:#34d399"></i> Nouvelle entrée de stock</h2>
+            <p>Enregistrez une réception ou un approvisionnement de matériel</p>
+          </div>
+          <div class="form-body">
+            <div class="form-group">
+              <label class="form-label">Matériel <span>*</span></label>
+              <select class="form-select" id="e-materiel" onchange="onMaterielChange()">
+                <option value="">Chargement…</option>
+              </select>
+            </div>
+            <div class="product-preview success" id="pp">
+              <div class="pp-icon"><i class="ti ti-package"></i></div>
+              <div>
+                <div class="pp-ref" id="pp-ref"></div>
+                <div class="pp-name" id="pp-name"></div>
+                <div class="pp-stock" id="pp-stock"></div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Quantité reçue <span>*</span></label>
+                <input class="form-input" id="e-qte" type="number" min="1" placeholder="0" oninput="calcTotal();updateRecap()">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Responsable réception <span>*</span></label>
+                <select class="form-select" id="e-resp">
+                  <option value="">Chargement…</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Provenance / Fournisseur <span>*</span></label>
+              <select class="form-select" id="e-prov-select" onchange="onProvChange()">
+                <option value="">— Sélectionner —</option>
+                <option value="Livraison fournisseur — Sodiftel">Livraison fournisseur — Sodiftel</option>
+                <option value="Achat direct — Quincaillerie Centrale">Achat direct — Quincaillerie Centrale</option>
+                <option value="Transfert interne — Siège">Transfert interne — Siège</option>
+                <option value="Retour terrain">Retour terrain</option>
+                <option value="autre">Autre (saisie libre)</option>
+              </select>
+            </div>
+            <div class="form-group" id="prov-libre-wrap" style="display:none;">
+              <label class="form-label">Préciser la provenance</label>
+              <input class="form-input" id="e-prov-libre" placeholder="Ex: Fournisseur BTCO Sarl">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">N° bon de livraison</label>
+                <input class="form-input" id="e-bon" placeholder="Ex: BL-4525">
+                <div class="form-hint">Laisser vide pour auto-génération</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Date et heure <span>*</span></label>
+                <input class="form-input" id="e-date" type="datetime-local">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Prix unitaire (FCFA)</label>
+                <input class="form-input" id="e-prix" type="number" placeholder="Ex: 45 000" oninput="calcTotal()">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Valeur totale estimée</label>
+                <input class="form-input" id="e-total" readonly placeholder="Auto-calculé">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Observations</label>
+              <textarea class="form-textarea" id="e-motif" placeholder="État du matériel, remarques, conditions de livraison…"></textarea>
+            </div>
+          </div>
+          <div class="form-footer">
+            <button class="btn btn-ghost" onclick="resetForm()"><i class="ti ti-refresh"></i> Réinitialiser</button>
+            <button class="btn btn-green" id="btn-submit" onclick="submitEntree()"><i class="ti ti-check"></i> Valider l'entrée</button>
+          </div>
+        </div>
+
+        <!-- PANEL DROIT -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card fade-in" id="recap-card" style="display:none;">
+            <div class="card-head"><h3><i class="ti ti-eye"></i> Récapitulatif</h3></div>
+            <div class="card-body" id="recap-body"></div>
+          </div>
+          <div class="card fade-in">
+            <div class="card-head"><h3><i class="ti ti-alert-triangle"></i> À réapprovisionner</h3></div>
+            <div id="alertes-list"><div class="empty-state" style="padding:20px;"><p>Chargement…</p></div></div>
+          </div>
+          <div class="card fade-in">
+            <div class="card-head">
+              <h3><i class="ti ti-history"></i> Entrées récentes</h3>
+              <a class="card-link" href="historique.html">Voir tout →</a>
+            </div>
+            <div id="recent-list"><div class="empty-state" style="padding:20px;"><p>Chargement…</p></div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+const now = new Date();
+now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+document.getElementById('e-date').value = now.toISOString().slice(0, 16);
+
+function getMaterielLocal(id) { return allMateriels.find(m => m.id === id); }
+
+function calcTotal() {
+  const qte   = parseInt(document.getElementById('e-qte').value) || 0;
+  const prix  = parseInt(document.getElementById('e-prix').value) || 0;
+  document.getElementById('e-total').value = qte && prix ? (qte*prix).toLocaleString('fr-FR') + ' FCFA' : '';
+  updateRecap();
+}
+
+function onMaterielChange() {
+  const id = document.getElementById('e-materiel').value;
+  const pp = document.getElementById('pp');
+  if (!id) { pp.classList.remove('show'); return; }
+  const m = getMaterielLocal(id);
+  if (!m) return;
+  document.getElementById('pp-ref').textContent   = m.ref || '';
+  document.getElementById('pp-name').textContent  = m.nom;
+  document.getElementById('pp-stock').innerHTML   = `Stock actuel : <strong>${m.qte} ${m.unite||'U'}</strong> · Seuil min : ${m.seuil||2}`;
+  if (m.prix) document.getElementById('e-prix').value = m.prix;
+  pp.classList.add('show');
+  calcTotal(); updateRecap();
+}
+
+function onProvChange() {
+  document.getElementById('prov-libre-wrap').style.display =
+    document.getElementById('e-prov-select').value === 'autre' ? 'block' : 'none';
+  updateRecap();
+}
+
+function updateRecap() {
+  const matId = document.getElementById('e-materiel').value;
+  const qte   = parseInt(document.getElementById('e-qte').value) || 0;
+  const card  = document.getElementById('recap-card');
+  if (!matId || !qte) { card.style.display = 'none'; return; }
+  const m    = getMaterielLocal(matId);
+  if (!m) return;
+  const prov = document.getElementById('e-prov-select').value === 'autre'
+    ? document.getElementById('e-prov-libre').value || '—'
+    : document.getElementById('e-prov-select').value || '—';
+  card.style.display = 'block';
+  document.getElementById('recap-body').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;"><span style="color:var(--text-muted)">Matériel</span><strong style="text-align:right;">${m.nom}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Qté entrée</span><strong style="color:var(--success)">+${qte} ${m.unite||'U'}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Nouveau stock</span><strong style="color:var(--success)">${(m.qte||0)+qte} ${m.unite||'U'}</strong></div>
+      <div style="border-top:1px solid var(--border);padding-top:8px;display:flex;justify-content:space-between;gap:8px;"><span style="color:var(--text-muted)">Provenance</span><span style="text-align:right;max-width:55%;">${prov}</span></div>
+    </div>`;
+}
+
+function resetForm() {
+  ['e-materiel','e-qte','e-resp','e-prov-select','e-bon','e-prix','e-total','e-motif'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('prov-libre-wrap').style.display = 'none';
+  document.getElementById('pp').classList.remove('show');
+  document.getElementById('recap-card').style.display = 'none';
+}
+
+async function submitEntree() {
+  const matId   = document.getElementById('e-materiel').value;
+  const qte     = parseInt(document.getElementById('e-qte').value) || 0;
+  const respVal = document.getElementById('e-resp').value;
+  const provSel = document.getElementById('e-prov-select').value;
+  const prov    = provSel === 'autre' ? document.getElementById('e-prov-libre').value.trim() : provSel;
+  const bon     = document.getElementById('e-bon').value.trim();
+  const date    = document.getElementById('e-date').value;
+  const motif   = document.getElementById('e-motif').value.trim();
+
+  if (!matId) { showToast('Sélectionnez un matériel.', 'error'); return; }
+  if (!qte)   { showToast('Indiquez une quantité.', 'error'); return; }
+  if (!prov)  { showToast('Indiquez la provenance.', 'error'); return; }
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Enregistrement…';
+
+  const mat = getMaterielLocal(matId);
+  try {
+    const res = await fetch(`${API}/api/mouvements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+      body: JSON.stringify({
+        type: 'entree',
+        materiel_id: matId,
+        materiel_nom: mat?.nom,
+        qte,
+        responsable: respVal || _user.nom,
+        destination: prov,
+        bon: bon || '',
+        motif,
+        date: date ? new Date(date).toISOString() : new Date().toISOString()
+      })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(`Entrée enregistrée — ${data.ref}`, 'success');
+      // Mettre à jour le stock local
+      if (mat) mat.qte = data.new_qte;
+      resetForm();
+      await loadData();
+      setTimeout(() => window.location.href = 'historique.html', 1500);
+    } else {
+      showToast(data.error || 'Erreur serveur.', 'error');
+    }
+  } catch(e) {
+    showToast('Erreur réseau.', 'error');
+  }
+  btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> Valider l\'entrée';
+}
+
+async function loadData() {
+  const [resMat, resUtil, resMv] = await Promise.all([
+    fetch(`${API}/api/materiels`, { headers: { 'Authorization': `Bearer ${_token}` } }),
+    fetch(`${API}/api/utilisateurs`, { headers: { 'Authorization': `Bearer ${_token}` } }),
+    fetch(`${API}/api/mouvements?type=entree&limit=5`, { headers: { 'Authorization': `Bearer ${_token}` } })
+  ]);
+
+  const dataMat  = await resMat.json();
+  const dataUtil = await resUtil.json();
+  const dataMv   = await resMv.json();
+
+  if (dataMat.ok)  allMateriels = dataMat.materiels;
+  if (dataMv.ok)   recentEntrees = dataMv.mouvements;
+
+  // Remplir select matériels
+  const selMat = document.getElementById('e-materiel');
+  selMat.innerHTML = '<option value="">— Sélectionner un matériel —</option>' +
+    allMateriels.map(m => `<option value="${m.id}">${m.nom} (${m.ref||'—'}) — Stock: ${m.qte} ${m.unite||'U'}</option>`).join('');
+
+  // Remplir select responsables
+  const selResp = document.getElementById('e-resp');
+  const users = dataUtil.ok ? dataUtil.utilisateurs : [];
+  selResp.innerHTML = '<option value="">— Sélectionner —</option>' +
+    users.map(u => `<option value="${u.nom}">${u.nom} — ${u.role}</option>`).join('');
+
+  // Alertes
+  const alertes = allMateriels.filter(m => m.qte <= (m.seuil || 2));
+  const alertDiv = document.getElementById('alertes-list');
+  if (!alertes.length) {
+    alertDiv.innerHTML = '<div class="empty-state" style="padding:24px;"><i class="ti ti-circle-check" style="font-size:32px;opacity:1;color:var(--success)"></i><p>Tous les stocks sont OK</p></div>';
+  } else {
+    alertDiv.innerHTML = '<div class="alert-list">' +
+      alertes.slice(0, 8).map(m => {
+        const lvl = m.qte === 0 ? 'danger' : 'warning';
+        return `<div class="alert-row" onclick="document.getElementById('e-materiel').value='${m.id}';onMaterielChange()">
+          <div class="al-dot ${lvl}"></div>
+          <div class="al-info">
+            <div class="al-name">${m.nom}</div>
+            <div class="al-sub">Stock: ${m.qte} · Min: ${m.seuil||2} ${m.unite||'U'}</div>
+          </div>
+          <i class="ti ti-arrow-right" style="font-size:14px;color:var(--text-muted)"></i>
+        </div>`;
+      }).join('') + '</div><div class="reorder-note"><i class="ti ti-cursor-text"></i>Cliquer pour sélectionner</div>';
+  }
+
+  // Entrées récentes
+  const recentDiv = document.getElementById('recent-list');
+  if (!recentEntrees.length) {
+    recentDiv.innerHTML = '<div class="empty-state" style="padding:20px;"><p>Aucune entrée</p></div>';
+  } else {
+    recentDiv.innerHTML = recentEntrees.map(mv => `
+      <div style="padding:10px 20px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;">
+        <div style="flex:1;min-width:0;">
+          <div class="prod-name" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mv.materiel_nom||'—'}</div>
+          <div class="ref-date">${mv.date ? new Date(mv.date).toLocaleDateString('fr-FR') : '—'}</div>
+        </div>
+        <div class="qty-in">+${mv.qte}</div>
+      </div>`).join('');
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>

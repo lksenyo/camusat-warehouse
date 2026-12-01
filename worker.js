@@ -1,0 +1,885 @@
+// ═══════════════════════════════════════════════════════
+//  CAMUSAT BF — Worker API v3.3  (fix SQLITE_MISMATCH: id omis de INSERT mouvements)
+// ═══════════════════════════════════════════════════════
+
+var FROM_EMAIL = "noreply@camusatbf.com";
+var APP_URL    = "https://warehouse.camusatbf.com";
+
+var ROLES = {
+  admin:                  "Administrateur",
+  gestionnaire_stock:     "Gestionnaire de Stock",
+  chef_projet:            "Chef Projet ESCO (S1)",
+  directeur_operations:   "Directeur des Opérations (S2)",
+  fme:                    "FME",
+  regional_manager:       "Régional Manager",
+  backoffice:             "Backoffice",
+  responsable_visibilite: "Responsable Visibilité",
+  superviseur_esco:       "Superviseur ESCO",
+  observateur:            "Observateur",
+  pm_cm:                  "PM/CM Planner",
+  rollout_manager:        "Rollout Manager",
+};
+
+var PERMS_DEFS = {
+  sortie:     "Sortie de stock",
+  entree:     "Entrée de stock",
+  historique: "Historique des mouvements",
+  stock_base: "Stock Base",
+  materiels:  "Gestion des matériels",
+  demandes:   "Demandes de sortie",
+};
+
+var DEMANDEURS   = ["fme","regional_manager","backoffice","responsable_visibilite","superviseur_esco","pm_cm","rollout_manager"];
+var VALIDEURS_N1 = ["chef_projet"];
+var VALIDEURS_N2 = ["directeur_operations"];
+var EXECUTANTS   = ["gestionnaire_stock"];
+
+async function hashPassword(password) {
+  const data = new TextEncoder().encode(password);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,"0")).join("");
+}
+
+function getCORS(request) {
+  const origin = request?.headers?.get("Origin") || "";
+  const isAllowed =
+    origin === "https://warehouse.camusatbf.com" ||
+    /^https?:\/\/localhost(:\d+)?$/.test(origin) ||
+    /^https?:\/\/127\.0\.0\.1(:\d+)?$/.test(origin);
+  return {
+    "Access-Control-Allow-Origin":  isAllowed ? origin : "https://warehouse.camusatbf.com",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  };
+}
+
+function genToken() {
+  const arr = new Uint8Array(32);
+  crypto.getRandomValues(arr);
+  return Array.from(arr).map(b => b.toString(16).padStart(2,"0")).join("");
+}
+
+function hasPerm(session, perm) {
+  if (!session) return false;
+  if (session.role === "admin") return true;
+  const perms = JSON.parse(session.permissions || "[]");
+  if (!perms.length) return true;
+  return perms.includes(perm) || perms.includes("all");
+}
+
+async function sendEmail(to, subject, html, apiKey) {
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ from: `CAMUSAT BF Stock <${FROM_EMAIL}>`, to, subject, html }),
+    });
+    return res.ok;
+  } catch(e) { return false; }
+}
+
+function emailBienvenue({ nom, email, mot_de_passe, role }) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:24px;text-align:center;">
+      <h1 style="color:white;margin:0;font-size:22px;">CAMUSAT Burkina Faso</h1>
+      <p style="color:rgba(255,255,255,.6);font-size:13px;margin:6px 0 0;">Système de gestion de stock — Magasin</p>
+    </div>
+    <div style="padding:28px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:28px;border:1px solid #dde1e9;">
+        <h2 style="color:#003366;margin:0 0 8px;text-align:center;">Bienvenue, ${nom} !</h2>
+        <p style="color:#64748b;text-align:center;margin:0 0 24px;">Votre compte a été créé sur la plateforme CAMUSAT BF Stock.</p>
+        <div style="background:#E8EFF8;border-radius:8px;padding:16px;margin-bottom:20px;">
+          <p style="margin:0 0 10px;font-weight:600;color:#003366;">Vos identifiants :</p>
+          <table style="width:100%;">
+            <tr><td style="padding:6px 0;color:#64748b;font-size:13px;width:40%;">Email</td><td style="font-weight:600;color:#1a202c;font-size:13px;">${email}</td></tr>
+            <tr><td style="padding:6px 0;color:#64748b;font-size:13px;">Mot de passe</td><td style="font-weight:600;color:#1a202c;font-size:13px;">${mot_de_passe}</td></tr>
+            <tr><td style="padding:6px 0;color:#64748b;font-size:13px;">Rôle</td><td style="font-weight:600;color:#1a202c;font-size:13px;">${ROLES[role] || role}</td></tr>
+          </table>
+        </div>
+        <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:12px;margin-bottom:20px;font-size:12.5px;color:#92400e;">
+          ⚠️ <strong>Important :</strong> Changez votre mot de passe lors de votre première connexion.
+        </div>
+        <div style="text-align:center;">
+          <a href="${APP_URL}/login.html" style="background:#003366;color:white;padding:13px 32px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;display:inline-block;">Se connecter →</a>
+        </div>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;">
+      <p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p>
+    </div>
+  </div>`;
+}
+
+function emailNouvelleDemandeS1(demande, demandeur, valideur) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Stock Magasin</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:1px solid #dde1e9;">
+        <h2 style="color:#003366;margin-top:0;">Nouvelle demande de matériel</h2>
+        <p>Bonjour <strong>${valideur.nom}</strong>, une nouvelle demande nécessite votre validation (S1).</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Réf.</td><td style="padding:9px;font-weight:600;font-size:13px;">#DEM-${String(demande.id).padStart(4,"0")}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.materiel_nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Quantité</td><td style="padding:9px;font-weight:700;color:#E31E24;font-size:13px;">${demande.quantite} ${demande.unite || "unité(s)"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Demandeur</td><td style="padding:9px;font-size:13px;">${demandeur.nom} (${ROLES[demandeur.role] || demandeur.role})</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Bénéficiaire</td><td style="padding:9px;font-size:13px;">${demande.beneficiaire || "—"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Destination</td><td style="padding:9px;font-size:13px;">${demande.destination}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Motif</td><td style="padding:9px;font-size:13px;">${demande.motif || "—"}</td></tr>
+        </table>
+        <div style="text-align:center;margin-top:20px;">
+          <a href="${APP_URL}/validation.html?id=${demande.id}&action=valider&niveau=1" style="background:#1a7a45;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:700;margin-right:10px;">✓ Valider</a>
+          <a href="${APP_URL}/validation.html?id=${demande.id}&action=rejeter&niveau=1" style="background:#E31E24;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:700;">✗ Rejeter</a>
+        </div>
+        <p style="text-align:center;color:#8a94a6;font-size:11px;margin-top:14px;">Ou connectez-vous sur <a href="${APP_URL}">${APP_URL}</a></p>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;"><p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p></div>
+  </div>`;
+}
+
+function emailNouvelleDemandeS2(demande, demandeur, valideurN1, valideurN2) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Stock Magasin</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:1px solid #dde1e9;">
+        <h2 style="color:#003366;margin-top:0;">Validation finale requise (S2)</h2>
+        <p>Bonjour <strong>${valideurN2.nom}</strong>, une demande approuvée par S1 nécessite votre validation finale.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Réf.</td><td style="padding:9px;font-weight:600;font-size:13px;">#DEM-${String(demande.id).padStart(4,"0")}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.materiel_nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Quantité</td><td style="padding:9px;font-weight:700;color:#E31E24;font-size:13px;">${demande.quantite} ${demande.unite || "unité(s)"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Demandeur</td><td style="padding:9px;font-size:13px;">${demandeur.nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Validé S1 par</td><td style="padding:9px;color:#1a7a45;font-weight:700;font-size:13px;">✓ ${valideurN1.nom}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Destination</td><td style="padding:9px;font-size:13px;">${demande.destination}</td></tr>
+        </table>
+        <div style="text-align:center;margin-top:20px;">
+          <a href="${APP_URL}/validation.html?id=${demande.id}&action=valider&niveau=2" style="background:#1a7a45;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:700;margin-right:10px;">✓ Approuver</a>
+          <a href="${APP_URL}/validation.html?id=${demande.id}&action=rejeter&niveau=2" style="background:#E31E24;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:700;">✗ Rejeter</a>
+        </div>
+        <p style="text-align:center;color:#8a94a6;font-size:11px;margin-top:14px;">Ou connectez-vous sur <a href="${APP_URL}">${APP_URL}</a></p>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;"><p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p></div>
+  </div>`;
+}
+
+function emailNouvelleDemandeGestionnaire(demande, demandeur, gestionnaire) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Stock Magasin</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:1px solid #dde1e9;">
+        <div style="text-align:center;font-size:48px;margin-bottom:12px;">🔔</div>
+        <h2 style="color:#003366;margin:0 0 8px;text-align:center;">Nouvelle demande de sortie</h2>
+        <p style="text-align:center;color:#64748b;margin:0 0 20px;">Bonjour <strong>${gestionnaire.nom}</strong>, une nouvelle demande vient d'être soumise. Commencez à préparer le matériel.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Réf.</td><td style="padding:9px;font-weight:600;font-size:13px;">#DEM-${String(demande.id).padStart(4,"0")}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.materiel_nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Quantité</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.quantite} ${demande.unite||""}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Demandeur</td><td style="padding:9px;font-size:13px;">${demandeur.nom} (${ROLES[demandeur.role]||demandeur.role})</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Destination</td><td style="padding:9px;font-size:13px;">${demande.destination||"—"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Motif</td><td style="padding:9px;font-size:13px;">${demande.motif||"—"}</td></tr>
+        </table>
+        <p style="color:#92400e;background:#fef3c7;border-radius:8px;padding:12px;font-size:13px;margin-top:16px;">⏳ La demande est en cours de validation. Préparez le matériel afin d'être prêt à l'exécuter dès approbation.</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+function emailGestionnaire(demande, demandeur, gestionnaire) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Stock Magasin</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:1px solid #dde1e9;">
+        <div style="text-align:center;font-size:48px;margin-bottom:12px;">📦</div>
+        <h2 style="color:#003366;margin:0 0 8px;text-align:center;">Demande prête à exécuter</h2>
+        <p style="text-align:center;color:#64748b;margin:0 0 20px;">Bonjour <strong>${gestionnaire.nom}</strong>, une demande a été approuvée et est prête pour la sortie.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Réf.</td><td style="padding:9px;font-weight:600;font-size:13px;">#DEM-${String(demande.id).padStart(4,"0")}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.materiel_nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Quantité</td><td style="padding:9px;font-weight:700;color:#E31E24;font-size:13px;">${demande.quantite} ${demande.unite || "unité(s)"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Demandeur</td><td style="padding:9px;font-size:13px;">${demandeur.nom} (${ROLES[demandeur.role] || demandeur.role})</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Bénéficiaire</td><td style="padding:9px;font-size:13px;">${demande.beneficiaire || "—"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Destination</td><td style="padding:9px;font-size:13px;">${demande.destination}</td></tr>
+        </table>
+        <div style="background:#e6f4ed;border:1px solid #a8d5bb;border-radius:8px;padding:12px;margin-bottom:16px;font-size:12.5px;color:#1a7a45;text-align:center;">
+          ✅ Approuvé par S1 et S2 — Vous pouvez procéder à la sortie du matériel.
+        </div>
+        <div style="text-align:center;">
+          <a href="${APP_URL}/sortie.html" style="background:#003366;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:700;">Accéder au magasin →</a>
+        </div>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;"><p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p></div>
+  </div>`;
+}
+
+function emailStatutDemandeur(demande, demandeur, statut, etape, motifRejet) {
+  const ok = ["valide","approuve_s1","approuve_s2"].includes(statut);
+  const msgs = {
+    approuve_s1: { titre: "Demande approuvée par S1",           msg: "Votre demande a été approuvée par le Chef Projet ESCO. Elle est maintenant en attente de validation S2." },
+    approuve_s2: { titre: "Demande approuvée — En attente sortie", msg: "Votre demande a été approuvée par le Directeur des Opérations. Le gestionnaire va procéder à la sortie." },
+    valide:      { titre: "✅ Demande exécutée",                 msg: "Votre demande a été entièrement validée et le matériel a été sorti du magasin." },
+    rejete:      { titre: "❌ Demande rejetée",                  msg: `Votre demande a été rejetée${motifRejet ? ` : "${motifRejet}"` : "."}` },
+  };
+  const info = msgs[statut] || { titre: "Mise à jour de votre demande", msg: "" };
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Stock Magasin</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:1px solid #dde1e9;">
+        <h2 style="color:${ok?"#1a7a45":"#E31E24"};margin-top:0;text-align:center;">${info.titre}</h2>
+        <p style="text-align:center;color:#64748b;">${info.msg}</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Réf.</td><td style="padding:9px;font-weight:600;font-size:13px;">#DEM-${String(demande.id).padStart(4,"0")}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:600;font-size:13px;">${demande.materiel_nom}</td></tr>
+          <tr style="background:#f7f8fa;"><td style="padding:9px;color:#64748b;font-size:13px;">Quantité</td><td style="padding:9px;font-weight:700;font-size:13px;">${demande.quantite} ${demande.unite || "unité(s)"}</td></tr>
+        </table>
+        ${statut === "rejete" ? `<p style="color:#E31E24;font-size:12.5px;text-align:center;">Vous pouvez modifier et resoumettre votre demande.</p>` : ""}
+        <div style="text-align:center;margin-top:16px;">
+          <a href="${APP_URL}/mes-demandes.html" style="background:#003366;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:700;">Voir mes demandes →</a>
+        </div>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;"><p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p></div>
+  </div>`;
+}
+
+function emailAlerteStock({ nom, ref, qte, seuil, unite }) {
+  return `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+    <div style="background:#003366;padding:20px;text-align:center;"><h1 style="color:white;margin:0;font-size:20px;">CAMUSAT BF — Alerte Stock</h1></div>
+    <div style="padding:24px;background:#f7f8fa;">
+      <div style="background:white;border-radius:12px;padding:24px;border:2px solid #E31E24;">
+        <h2 style="color:#E31E24;margin-top:0;text-align:center;">⚠️ Stock critique détecté</h2>
+        <p style="text-align:center;color:#64748b;">Un matériel a atteint ou dépassé son seuil d'alerte.</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+          <tr style="background:#fef2f2;"><td style="padding:9px;color:#64748b;width:40%;font-size:13px;">Matériel</td><td style="padding:9px;font-weight:700;color:#E31E24;font-size:13px;">${nom}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Référence</td><td style="padding:9px;font-size:13px;">${ref||"—"}</td></tr>
+          <tr style="background:#fef2f2;"><td style="padding:9px;color:#64748b;font-size:13px;">Stock actuel</td><td style="padding:9px;font-weight:700;color:#E31E24;font-size:14px;">${qte} ${unite||"unité(s)"}</td></tr>
+          <tr><td style="padding:9px;color:#64748b;font-size:13px;">Seuil d'alerte</td><td style="padding:9px;font-size:13px;">${seuil} ${unite||"unité(s)"}</td></tr>
+        </table>
+        <div style="text-align:center;margin-top:16px;">
+          <a href="${APP_URL}/index.html" style="background:#E31E24;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:700;">Voir le stock →</a>
+        </div>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;"><p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso</p></div>
+  </div>`;
+}
+
+export default {
+  async fetch(request, env) {
+    const CORS = getCORS(request);
+    const json = (data, status = 200) => new Response(JSON.stringify(data), {
+      status, headers: { "Content-Type": "application/json", ...CORS },
+    });
+    const err = (msg, status = 400) => json({ ok: false, error: msg }, status);
+    const resendKey = env.RESEND_API_KEY;
+    const mail = (to, subject, html) => sendEmail(to, subject, html, resendKey);
+
+    try {
+      const url    = new URL(request.url);
+      const path   = url.pathname;
+      const method = request.method;
+
+      if (method === "OPTIONS") return new Response(null, { headers: CORS });
+
+      // ── Auto-migration : colonne societe ────────────────
+      try { await env.DB.prepare("ALTER TABLE materiels ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE mouvements ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE mouvements ADD COLUMN regional_manager TEXT DEFAULT ''").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE demandes_sortie ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
+      try { await env.DB.prepare(`CREATE TABLE IF NOT EXISTS stock_base (
+        id TEXT PRIMARY KEY, base_id TEXT NOT NULL, materiel_id TEXT NOT NULL,
+        materiel_nom TEXT, unite TEXT DEFAULT 'U', qte INTEGER DEFAULT 0,
+        updated_at TEXT, societe TEXT NOT NULL DEFAULT 'camusat',
+        UNIQUE(base_id, materiel_id)
+      )`).run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE stock_base ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
+      try { await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_base_bm ON stock_base(base_id, materiel_id)").run(); } catch(e) {}
+
+      function getToken(req) { return req.headers.get("Authorization")?.replace("Bearer ", ""); }
+
+      async function getSession(token) {
+        if (!token) return null;
+        return await env.DB.prepare(
+          `SELECT s.*, u.id as uid, u.nom, u.email, u.role,
+                  u.premier_connexion, u.est_demandeur, u.permissions
+           FROM sessions s
+           JOIN utilisateurs u ON s.utilisateur_id = u.id
+           WHERE s.id = ? AND s.expire_le > datetime('now')`
+        ).bind(token).first();
+      }
+
+      // ── POST /api/login ──────────────────────────────
+      if (path === "/api/login" && method === "POST") {
+        const { email, mot_de_passe } = await request.json();
+        if (!email || !mot_de_passe) return err("Email et mot de passe requis.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Format email invalide.");
+        try {
+          const attempts = await env.DB.prepare(
+            `SELECT COUNT(*) as cnt FROM login_attempts WHERE email = ? AND ts > datetime('now', '-15 minutes')`
+          ).bind(email).first();
+          if (attempts && attempts.cnt >= 10) return err("Trop de tentatives échouées. Réessayez dans 15 minutes.", 429);
+        } catch(e) {}
+        const hashed = await hashPassword(mot_de_passe);
+        let user = await env.DB.prepare(
+          "SELECT * FROM utilisateurs WHERE email = ? AND mot_de_passe = ? AND actif = 1"
+        ).bind(email, hashed).first();
+        if (!user) {
+          user = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE email = ? AND mot_de_passe = ? AND actif = 1"
+          ).bind(email, mot_de_passe).first();
+          if (user) await env.DB.prepare("UPDATE utilisateurs SET mot_de_passe = ? WHERE id = ?").bind(hashed, user.id).run();
+        }
+        if (!user) {
+          try { await env.DB.prepare("INSERT INTO login_attempts (email) VALUES (?)").bind(email).run(); } catch(e) {}
+          return err("Email ou mot de passe incorrect.", 401);
+        }
+        try { await env.DB.prepare(`DELETE FROM login_attempts WHERE email = ? OR ts < datetime('now', '-1 hour')`).bind(email).run(); } catch(e) {}
+        const token   = genToken();
+        const expires = new Date(Date.now() + 8*60*60*1000).toISOString();
+        await env.DB.prepare("INSERT INTO sessions (id, utilisateur_id, expire_le) VALUES (?, ?, ?)").bind(token, user.id, expires).run();
+        return json({
+          ok: true, token,
+          premier_connexion: user.premier_connexion === 1,
+          user: { id: user.id, nom: user.nom, email: user.email, role: user.role, est_demandeur: user.est_demandeur || 0, permissions: JSON.parse(user.permissions || "[]") }
+        });
+      }
+
+      // ── GET /api/me ──────────────────────────────────
+      if (path === "/api/me" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        return json({ ok: true, user: { id: session.uid, nom: session.nom, email: session.email, role: session.role, permissions: JSON.parse(session.permissions || "[]") }});
+      }
+
+      // ── POST /api/logout ─────────────────────────────
+      if (path === "/api/logout" && method === "POST") {
+        const token = getToken(request);
+        if (token) await env.DB.prepare("DELETE FROM sessions WHERE id = ?").bind(token).run();
+        return json({ ok: true });
+      }
+
+      // ── PUT /api/me/password ─────────────────────────
+      if (path === "/api/me/password" && method === "PUT") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const { ancien_mot_de_passe, nouveau_mot_de_passe } = await request.json();
+        if (!ancien_mot_de_passe || !nouveau_mot_de_passe) return err("Champs manquants.");
+        if (nouveau_mot_de_passe.length < 6) return err("Le mot de passe doit contenir au moins 6 caractères.");
+        const hashedOld = await hashPassword(ancien_mot_de_passe);
+        const hashedNew = await hashPassword(nouveau_mot_de_passe);
+        let user = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id = ? AND mot_de_passe = ?").bind(session.uid, hashedOld).first();
+        if (!user) user = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id = ? AND mot_de_passe = ?").bind(session.uid, ancien_mot_de_passe).first();
+        if (!user) return err("Mot de passe actuel incorrect.", 403);
+        const currentToken = getToken(request);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE utilisateurs SET mot_de_passe = ?, premier_connexion = 0 WHERE id = ?").bind(hashedNew, session.uid),
+          env.DB.prepare("DELETE FROM sessions WHERE utilisateur_id = ? AND id != ?").bind(session.uid, currentToken),
+        ]);
+        return json({ ok: true, message: "Mot de passe mis à jour. Autres sessions révoquées." });
+      }
+
+      // ── GET /api/utilisateurs ────────────────────────
+      if (path === "/api/utilisateurs" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const users = await env.DB.prepare("SELECT id, nom, email, role, actif, cree_le, permissions FROM utilisateurs ORDER BY nom").all();
+        return json({ ok: true, utilisateurs: users.results });
+      }
+
+      // ── POST /api/utilisateurs ───────────────────────
+      if (path === "/api/utilisateurs" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const { nom, email, mot_de_passe, role, permissions } = await request.json();
+        if (!nom || !email || !mot_de_passe || !role) return err("Tous les champs sont requis.");
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return err("Format email invalide.");
+        if (mot_de_passe.length < 6) return err("Le mot de passe doit contenir au moins 6 caractères.");
+        const permsJson = JSON.stringify(permissions || ["sortie","entree","historique","stock_base","materiels","demandes"]);
+        await mail(email, "🎉 Bienvenue sur CAMUSAT BF — Stock Magasin", emailBienvenue({ nom, email, mot_de_passe, role }));
+        const hashedPass = await hashPassword(mot_de_passe);
+        try {
+          await env.DB.prepare("INSERT INTO utilisateurs (nom, email, mot_de_passe, role, premier_connexion, permissions) VALUES (?, ?, ?, ?, 1, ?)").bind(nom, email, hashedPass, role, permsJson).run();
+          return json({ ok: true, message: "Utilisateur créé. Email de bienvenue envoyé." });
+        } catch(e) { return err("Email déjà utilisé."); }
+      }
+
+      // ── PUT /api/utilisateurs/:id ────────────────────
+      if (path.match(/^\/api\/utilisateurs\/[^/]+$/) && method === "PUT") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const { nom, email, role, actif, mot_de_passe } = await request.json();
+        if (mot_de_passe) {
+          if (mot_de_passe.length < 6) return err("Le mot de passe doit contenir au moins 6 caractères.");
+          const hashedNew = await hashPassword(mot_de_passe);
+          await env.DB.prepare("UPDATE utilisateurs SET nom=?,email=?,role=?,actif=?,mot_de_passe=?,premier_connexion=0 WHERE id=?").bind(nom, email, role, actif, hashedNew, id).run();
+        } else {
+          await env.DB.prepare("UPDATE utilisateurs SET nom=?,email=?,role=?,actif=? WHERE id=?").bind(nom, email, role, actif, id).run();
+        }
+        return json({ ok: true, message: "Utilisateur mis à jour." });
+      }
+
+      // ── PUT /api/utilisateurs/:id/permissions ────────
+      if (path.match(/^\/api\/utilisateurs\/[^/]+\/permissions$/) && method === "PUT") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const { permissions } = await request.json();
+        await env.DB.prepare("UPDATE utilisateurs SET permissions = ? WHERE id = ?").bind(JSON.stringify(permissions || []), id).run();
+        return json({ ok: true, message: "Droits mis à jour." });
+      }
+
+      // ── DELETE /api/utilisateurs/:id ─────────────────
+      if (path.match(/^\/api\/utilisateurs\/[^/]+$/) && method === "DELETE") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE utilisateurs SET actif=0 WHERE id=?").bind(id),
+          env.DB.prepare("DELETE FROM sessions WHERE utilisateur_id=?").bind(id),
+        ]);
+        return json({ ok: true, message: "Utilisateur désactivé et sessions révoquées." });
+      }
+
+      // ── GET /api/permissions-defs ────────────────────
+      if (path === "/api/permissions-defs" && method === "GET") {
+        return json({ ok: true, permissions: PERMS_DEFS });
+      }
+
+      // ── GET /api/stats ───────────────────────────────
+      if (path === "/api/stats" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const [totMat, lowStock, stockVal, mvMonth, sorties30, entrees30, pending] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) as cnt FROM materiels").first(),
+          env.DB.prepare("SELECT COUNT(*) as cnt FROM materiels WHERE qte <= seuil").first(),
+          env.DB.prepare("SELECT COALESCE(SUM(qte),0) as val FROM materiels").first(),
+          env.DB.prepare(`SELECT COUNT(*) as cnt FROM mouvements WHERE date >= date('now','-30 days')`).first(),
+          env.DB.prepare(`SELECT COUNT(*) as cnt FROM mouvements WHERE type='sortie' AND date >= date('now','-30 days')`).first(),
+          env.DB.prepare(`SELECT COUNT(*) as cnt FROM mouvements WHERE type='entree' AND date >= date('now','-30 days')`).first(),
+          env.DB.prepare(`SELECT COUNT(*) as cnt FROM demandes_sortie WHERE statut IN ('en_attente_n1','en_attente_n2')`).first(),
+        ]);
+        const mv7d = await env.DB.prepare(`
+          SELECT date(date) as jour, type, COUNT(*) as cnt, SUM(qte) as total_qte
+          FROM mouvements WHERE date >= date('now','-7 days')
+          GROUP BY jour, type ORDER BY jour
+        `).all();
+        const top5 = await env.DB.prepare(`
+          SELECT materiel_nom, SUM(qte) as total
+          FROM mouvements WHERE type='sortie' AND date >= date('now','-30 days')
+          GROUP BY materiel_nom ORDER BY total DESC LIMIT 5
+        `).all();
+        return json({ ok: true, stats: {
+          total_materiels: totMat.cnt, alertes_stock: lowStock.cnt, valeur_stock: stockVal.val || 0,
+          mouvements_mois: mvMonth.cnt, sorties_30j: sorties30.cnt, entrees_30j: entrees30.cnt, demandes_pending: pending.cnt,
+        }, mv7d: mv7d.results, top5: top5.results });
+      }
+
+      // ── POST /api/send-welcome-emails ────────────────
+      if (path === "/api/send-welcome-emails" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const { users } = await request.json();
+        const results = [];
+        for (const u of users) {
+          const sent = await mail(u.email, "🎉 Bienvenue sur CAMUSAT BF — Stock Magasin", emailBienvenue({ nom: u.nom, email: u.email, mot_de_passe: u.mot_de_passe, role: u.role }));
+          results.push({ email: u.email, sent });
+        }
+        return json({ ok: true, results });
+      }
+
+      // ── GET /api/bases ───────────────────────────────
+      if (path === "/api/bases" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const res = await env.DB.prepare("SELECT * FROM bases ORDER BY nom").all();
+        return json({ ok: true, bases: res.results });
+      }
+
+      // ── GET /api/sites ───────────────────────────────
+      if (path === "/api/sites" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const urlS   = new URL(request.url);
+        const base_id = urlS.searchParams.get("base");
+        let q = "SELECT s.*, b.nom as base_nom FROM sites s LEFT JOIN bases b ON s.base_id = b.id WHERE 1=1";
+        const params = [];
+        if (base_id) { q += " AND s.base_id = ?"; params.push(base_id); }
+        q += " ORDER BY s.nom";
+        const res = await env.DB.prepare(q).bind(...params).all();
+        return json({ ok: true, sites: res.results });
+      }
+
+      // ── GET /api/techniciens ─────────────────────────
+      if (path === "/api/techniciens" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const urlT   = new URL(request.url);
+        const base_id = urlT.searchParams.get("base");
+        let q = "SELECT * FROM techniciens";
+        const params = [];
+        if (base_id) { q += " WHERE base_id = ?"; params.push(base_id); }
+        q += " ORDER BY nom";
+        const res = await env.DB.prepare(q).bind(...params).all();
+        return json({ ok: true, techniciens: res.results });
+      }
+
+      // ── GET /api/materiels ───────────────────────────
+      if (path === "/api/materiels" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const societe = url.searchParams.get("societe") || "camusat";
+        const res = await env.DB.prepare("SELECT * FROM materiels WHERE societe=? ORDER BY nom").bind(societe).all();
+        return json({ ok: true, materiels: res.results });
+      }
+
+      // ── POST /api/materiels ──────────────────────────
+      if (path === "/api/materiels" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!hasPerm(session, "materiels")) return err("Droits insuffisants.", 403);
+        const { nom, ref, categorie, unite, qte, seuil, prix_unitaire, societe: socMat } = await request.json();
+        if (!nom) return err("Nom requis.");
+        const id = crypto.randomUUID();
+        const socMatVal = socMat || url.searchParams.get("societe") || "camusat";
+        await env.DB.prepare("INSERT INTO materiels (id,nom,ref,categorie,unite,qte,seuil,prix_unitaire,societe) VALUES (?,?,?,?,?,?,?,?,?)")
+          .bind(id, nom, ref||"", categorie||"", unite||"U", parseFloat(qte)||0, parseFloat(seuil)||2, parseFloat(prix_unitaire)||0, socMatVal).run();
+        return json({ ok: true, id, message: "Matériel créé." });
+      }
+
+      // ── PUT /api/materiels/:id ───────────────────────
+      if (path.match(/^\/api\/materiels\/[^/]+$/) && method === "PUT") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!hasPerm(session, "materiels")) return err("Droits insuffisants.", 403);
+        const { nom, ref, categorie, unite, qte, seuil, prix_unitaire } = await request.json();
+        await env.DB.prepare("UPDATE materiels SET nom=?,ref=?,categorie=?,unite=?,qte=?,seuil=?,prix_unitaire=? WHERE id=?")
+          .bind(nom, ref||"", categorie||"", unite||"U", parseFloat(qte)||0, parseFloat(seuil)||2, parseFloat(prix_unitaire)||0, id).run();
+        return json({ ok: true, message: "Matériel mis à jour." });
+      }
+
+      // ── DELETE /api/materiels/:id ────────────────────
+      if (path.match(/^\/api\/materiels\/[^/]+$/) && method === "DELETE") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        await env.DB.prepare("DELETE FROM materiels WHERE id=?").bind(id).run();
+        return json({ ok: true, message: "Matériel supprimé." });
+      }
+
+      // ── GET /api/debug-schema (TEMP) ───────────────────
+      if (path === "/api/debug-schema" && method === "GET") {
+        const cols = await env.DB.prepare("PRAGMA table_info(mouvements)").all();
+        return json({ ok: true, columns: cols.results.map(c => c.name) });
+      }
+
+      // ── GET /api/mouvements ──────────────────────────
+      if (path === "/api/mouvements" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const urlM  = new URL(request.url);
+        const type  = urlM.searchParams.get("type");
+        const limit = Math.min(500, Math.max(1, parseInt(urlM.searchParams.get("limit") || "100") || 100));
+        const matId = urlM.searchParams.get("materiel");
+        const baseId= urlM.searchParams.get("base");
+        const societeM = urlM.searchParams.get("societe") || "camusat";
+        let q = "SELECT m.*, b.nom as base_nom FROM mouvements m LEFT JOIN bases b ON m.base_id = b.id WHERE m.societe=?";
+        const p = [societeM];
+        if (type)   { q += " AND m.type=?";        p.push(type); }
+        if (matId)  { q += " AND m.materiel_id=?";  p.push(matId); }
+        if (baseId) { q += " AND m.base_id=?";      p.push(baseId); }
+        q += ` ORDER BY m.date DESC LIMIT ${limit}`;
+        const res = await env.DB.prepare(q).bind(...p).all();
+        return json({ ok: true, mouvements: res.results });
+      }
+
+      // ── POST /api/mouvements ─────────────────────────
+      if (path === "/api/mouvements" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const body = await request.json();
+        const {
+          type, materiel_id, materiel_nom, qte, responsable, beneficiaire,
+          destination, bon, motif, observations, date, base_id, regional_manager,
+        } = body;
+
+        if (!hasPerm(session, type)) return err(`Vous n'avez pas le droit d'enregistrer des ${type}s.`, 403);
+
+        // ✅ FIX : conversion stricte en entier
+        const qteNum = parseInt(qte);
+        if (!materiel_id || !type) return err("Champs obligatoires manquants.");
+        if (!qteNum || qteNum <= 0 || qteNum > 100000) return err("Quantité invalide (doit être un entier entre 1 et 100 000).");
+
+        const mat = await env.DB.prepare("SELECT * FROM materiels WHERE id=?").bind(materiel_id).first();
+        if (!mat) return err("Matériel introuvable.");
+        if (type === "sortie" && mat.qte < qteNum) return err(`Stock insuffisant : ${mat.qte} disponibles.`);
+
+        // id auto-généré par D1 (INTEGER PRIMARY KEY AUTOINCREMENT) — ne pas le passer au INSERT
+        const ref    = bon || `${type === "sortie" ? "BS" : "BE"}-${Date.now().toString(36).toUpperCase()}`;
+        const mvDate = date
+          ? new Date(date).toISOString().replace("T"," ").slice(0,19)
+          : new Date().toISOString().replace("T"," ").slice(0,19);
+        const newQte = type === "sortie" ? mat.qte - qteNum : mat.qte + qteNum;
+
+        const stmts = [];
+
+        // 1. Stock central
+        stmts.push(env.DB.prepare("UPDATE materiels SET qte=? WHERE id=?").bind(newQte, materiel_id));
+
+        // 2. Stock base
+        if (type === "sortie" && base_id) {
+          const existingSb = await env.DB.prepare(
+            "SELECT id FROM stock_base WHERE base_id=? AND materiel_id=?"
+          ).bind(base_id, materiel_id).first();
+          if (existingSb) {
+            stmts.push(env.DB.prepare(
+              "UPDATE stock_base SET qte=qte+?, updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+            ).bind(qteNum, base_id, materiel_id));
+          } else {
+            const sbId = crypto.randomUUID();
+            stmts.push(env.DB.prepare(
+              "INSERT INTO stock_base (id,base_id,materiel_id,materiel_nom,unite,qte,updated_at,societe) VALUES(?,?,?,?,?,?,datetime('now'),?)"
+            ).bind(sbId, base_id, materiel_id, materiel_nom||mat.nom, mat.unite||"U", qteNum, body.societe||"camusat"));
+          }
+        }
+        if (type === "entree" && base_id) {
+          stmts.push(env.DB.prepare(`
+            UPDATE stock_base SET qte = GREATEST(0, qte - ?), updated_at = datetime('now')
+            WHERE base_id = ? AND materiel_id = ?
+          `).bind(qteNum, base_id, materiel_id));
+        }
+
+        // 3. Mouvement
+        // Note: on n'insère PAS l'id car la colonne est INTEGER PRIMARY KEY AUTOINCREMENT
+        // dans D1 — insérer un UUID texte cause SQLITE_MISMATCH (erreur 20).
+        // On laisse D1 générer l'id automatiquement et on retourne ref comme identifiant.
+        const socMov = body.societe || url.searchParams.get("societe") || "camusat";
+        stmts.push(env.DB.prepare(
+          `INSERT INTO mouvements
+            (ref,type,date,materiel_id,materiel_nom,qte,responsable,regional_manager,
+             beneficiaire,base_id,destination,bon,motif,observations,statut,societe)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).bind(
+          ref, type, mvDate, materiel_id, materiel_nom||mat.nom||"", qteNum,
+          responsable||session.nom||"", regional_manager||"", beneficiaire||"",
+          base_id||"", destination||"", bon||ref, motif||"", observations||"", "valide", socMov
+        ));
+
+        try {
+          const results = await env.DB.batch(stmts);
+          // Récupère l'id auto-généré par D1 (last_row_id du dernier INSERT)
+          const lastResult = results[results.length - 1];
+          const autoId = lastResult?.meta?.last_row_id ?? null;
+
+          // #43 — Alerte stock bas : fire-and-forget si newQte <= seuil
+          if (type === "sortie" && newQte <= mat.seuil && resendKey) {
+            const socAlert = body.societe || "camusat";
+            env.DB.prepare(
+              "SELECT email FROM utilisateurs WHERE role='gestionnaire_stock' AND societe=? AND actif=1"
+            ).bind(socAlert).all().then(gests => {
+              const tos = gests.results.map(g => g.email).filter(Boolean);
+              if (tos.length) {
+                const html = emailAlerteStock({
+                  nom:   mat.nom   || materiel_nom || "?",
+                  ref:   mat.ref   || "",
+                  qte:   newQte,
+                  seuil: mat.seuil,
+                  unite: mat.unite || "u",
+                });
+                tos.forEach(to =>
+                  mail(to, `⚠️ Stock bas : ${mat.nom || materiel_nom}`, html)
+                );
+              }
+            }).catch(() => {});
+          }
+
+          return json({ ok: true, ref, id: autoId ?? ref, new_qte: newQte, qte: qteNum });
+        } catch(batchErr) {
+          return json({ ok: false, error: batchErr.message || String(batchErr), detail: String(batchErr), stmts_count: stmts.length }, 500);
+        }
+      }
+
+      // ── GET /api/stock-base ──────────────────────────
+      if (path === "/api/stock-base" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const urlSb      = new URL(request.url);
+        const base_filter = urlSb.searchParams.get("base");
+        const societeSb = urlSb.searchParams.get("societe") || "camusat";
+        let q = "SELECT sb.*, b.nom as base_nom FROM stock_base sb LEFT JOIN bases b ON sb.base_id = b.id WHERE sb.societe=?";
+        const params = [societeSb];
+        if (base_filter) { q += " AND sb.base_id = ?"; params.push(base_filter); }
+        q += " ORDER BY b.nom, sb.materiel_nom";
+        const res = await env.DB.prepare(q).bind(...params).all();
+        return json({ ok: true, stock: res.results });
+      }
+
+      // ── POST /api/demandes ───────────────────────────
+      if (path === "/api/demandes" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const peutDemandar = DEMANDEURS.includes(session.role) || session.est_demandeur === 1 || hasPerm(session, "demandes");
+        if (!peutDemandar) return err("Vous n'avez pas le droit de créer des demandes.", 403);
+        const bodyD = await request.json();
+        const { materiel_id, materiel_nom, unite, quantite, destination, beneficiaire, motif } = bodyD;
+        if (!materiel_id || !materiel_nom || !quantite || !destination) return err("Champs manquants.");
+        const societeD = bodyD.societe || url.searchParams.get("societe") || "camusat";
+        const result = await env.DB.prepare(
+          "INSERT INTO demandes_sortie (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe) VALUES (?,?,?,?,?,?,?,?,?)"
+        ).bind(materiel_id, materiel_nom, unite||"unité", quantite, session.uid, destination, beneficiaire||"", motif||"", societeD).run();
+        const demandeId = result.meta.last_row_id;
+        const demande   = { id: demandeId, materiel_nom, unite, quantite, destination, beneficiaire, motif };
+        const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='chef_projet' AND actif=1 LIMIT 1").first();
+        if (s1) await mail(s1.email, `[Action requise] Demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeS1(demande, { nom: session.nom, role: session.role }, s1));
+        // Notify all gestionnaire_stock so they can start preparing
+        const gestionnaires = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1").all();
+        for (const g of gestionnaires.results) {
+          await mail(g.email, `🔔 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, g));
+        }
+        return json({ ok: true, id: demandeId, message: "Demande créée. Notifications envoyées." });
+      }
+
+      // ── GET /api/demandes ────────────────────────────
+      if (path === "/api/demandes" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const estDemandeur = DEMANDEURS.includes(session.role) || session.est_demandeur === 1;
+        const societeGet = url.searchParams.get("societe") || "camusat";
+        let query = `SELECT d.*, u.nom as demandeur_nom, u.email as demandeur_email, u.role as demandeur_role,
+          v1.nom as valideur_n1_nom, v2.nom as valideur_n2_nom
+          FROM demandes_sortie d
+          JOIN utilisateurs u ON d.demandeur_id = u.id
+          LEFT JOIN utilisateurs v1 ON d.valideur_n1_id = v1.id
+          LEFT JOIN utilisateurs v2 ON d.valideur_n2_id = v2.id
+          WHERE d.societe=?`;
+        const params = [societeGet];
+        if (estDemandeur && session.role !== "admin") { query += " AND d.demandeur_id = ?"; params.push(session.uid); }
+        query += " ORDER BY d.cree_le DESC";
+        const demandes = await env.DB.prepare(query).bind(...params).all();
+        return json({ ok: true, demandes: demandes.results });
+      }
+
+      // ── POST /api/demandes/:id/valider ───────────────
+      if (path.match(/^\/api\/demandes\/\d+\/valider$/) && method === "POST") {
+        const id = path.split("/")[3];
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const { action, motif_rejet } = await request.json();
+        const demande   = await env.DB.prepare("SELECT * FROM demandes_sortie WHERE id=?").bind(id).first();
+        if (!demande) return err("Demande introuvable.", 404);
+        const demandeur = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id=?").bind(demande.demandeur_id).first();
+
+        if (VALIDEURS_N1.includes(session.role) && demande.statut === "en_attente_n1") {
+          if (action === "rejeter") {
+            await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n1_id=?, valide_n1_le=datetime("now"), motif_rejet=? WHERE id=?').bind("rejete", session.uid, motif_rejet||"", id).run();
+            await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S1", motif_rejet));
+            return json({ ok: true, message: "Demande rejetée." });
+          }
+          await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n1_id=?, valide_n1_le=datetime("now") WHERE id=?').bind("en_attente_n2", session.uid, id).run();
+          const s2 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='directeur_operations' AND actif=1 LIMIT 1").first();
+          if (s2) await mail(s2.email, `[Validation S2] Demande #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailNouvelleDemandeS2(demande, demandeur, { nom: session.nom }, s2));
+          await mail(demandeur.email, `✓ Demande approuvée S1 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s1", "S1"));
+          return json({ ok: true, message: "Validé S1. Notifications envoyées." });
+        }
+
+        if (VALIDEURS_N2.includes(session.role) && demande.statut === "en_attente_n2") {
+          if (action === "rejeter") {
+            await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n2_id=?, valide_n2_le=datetime("now"), motif_rejet=? WHERE id=?').bind("rejete", session.uid, motif_rejet||"", id).run();
+            await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S2", motif_rejet));
+            return json({ ok: true, message: "Demande rejetée." });
+          }
+          await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n2_id=?, valide_n2_le=datetime("now") WHERE id=?').bind("approuve", session.uid, id).run();
+          const gestionnaire = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1 LIMIT 1").first();
+          if (gestionnaire) await mail(gestionnaire.email, `📦 Demande prête — #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailGestionnaire(demande, demandeur, gestionnaire));
+          await mail(demandeur.email, `✓ Demande approuvée S2 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s2", "S2"));
+          return json({ ok: true, message: "Validé S2. Gestionnaire notifié." });
+        }
+
+        if (EXECUTANTS.includes(session.role) && demande.statut === "approuve") {
+          await env.DB.prepare("UPDATE demandes_sortie SET statut=? WHERE id=?").bind("valide", id).run();
+          await mail(demandeur.email, `✅ Matériel sorti — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "valide", "GESTIONNAIRE"));
+          return json({ ok: true, message: "Demande exécutée. Demandeur notifié." });
+        }
+
+        if (DEMANDEURS.includes(session.role) && demande.statut === "rejete" && demande.demandeur_id === session.uid) {
+          await env.DB.prepare("UPDATE demandes_sortie SET statut=?, motif_rejet=NULL, valideur_n1_id=NULL, valide_n1_le=NULL, valideur_n2_id=NULL, valide_n2_le=NULL WHERE id=?").bind("en_attente_n1", id).run();
+          const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='chef_projet' AND actif=1 LIMIT 1").first();
+          if (s1) await mail(s1.email, `[Ressoumission] Demande #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailNouvelleDemandeS1(demande, demandeur, s1));
+          return json({ ok: true, message: "Demande resoumise." });
+        }
+
+        return err("Action non autorisée.", 403);
+      }
+
+      // ── GET /api/stock-alerte (#38) ─────────────────────────────────────────
+      if (path === "/api/stock-alerte" && method === "GET") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        const socSa = url.searchParams.get("societe") || "camusat";
+        const alertes = await env.DB.prepare(`
+          SELECT id, nom, ref, categorie, unite, qte, seuil,
+                 CAST(seuil - qte AS INTEGER) as manque
+          FROM materiels
+          WHERE qte <= seuil AND societe = ?
+          ORDER BY (seuil - qte) DESC
+        `).bind(socSa).all();
+        return json({ ok: true, alertes: alertes.results });
+      }
+
+      // ── POST /api/materiels/import (#42) ─────────────────────────────────────
+      if (path === "/api/materiels/import" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!["admin","gestionnaire_stock"].includes(session.role))
+          return err("Accès refusé.", 403);
+        const bodyImp = await request.json();
+        const rows = bodyImp.rows;
+        if (!Array.isArray(rows) || rows.length === 0)
+          return err("Tableau 'rows' vide ou manquant.", 400);
+        const socImp = bodyImp.societe || "camusat";
+
+        let created = 0, skipped = 0;
+        const stmts = [];
+        for (const r of rows) {
+          const nom = (r.nom || r.Nom || "").trim();
+          const ref = (r.ref || r.Ref || r.REF || "").trim();
+          if (!nom) { skipped++; continue; }
+          // Vérifier doublon par ref+societe (si ref fournie) ou nom+societe
+          const existing = ref
+            ? await env.DB.prepare("SELECT id FROM materiels WHERE ref=? AND societe=?").bind(ref, socImp).first()
+            : await env.DB.prepare("SELECT id FROM materiels WHERE nom=? AND societe=?").bind(nom, socImp).first();
+          if (existing) { skipped++; continue; }
+
+          const newId  = crypto.randomUUID();
+          const qte    = parseInt(r.qte    || r.Qte    || "0",  10) || 0;
+          const seuil  = parseInt(r.seuil  || r.Seuil  || "5",  10) || 5;
+          const prix   = parseFloat(r.prix || r.Prix   || "0") || 0;
+          const unite  = (r.unite || r.Unite || "U").trim();
+          const categ  = (r.categorie || r.Categorie || "").trim();
+          const descr  = (r.description || r.Description || "").trim();
+
+          stmts.push(env.DB.prepare(`
+            INSERT INTO materiels (id,nom,ref,categorie,description,unite,qte,seuil,prix_unitaire,societe,created_at)
+            VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now'))
+          `).bind(newId, nom, ref||null, categ||null, descr||null, unite, qte, seuil, prix, socImp));
+          created++;
+        }
+        if (stmts.length > 0) await env.DB.batch(stmts);
+        return json({ ok: true, created, skipped, total: rows.length });
+      }
+
+      return err("Route introuvable.", 404);
+
+    } catch(e) {
+      return new Response(JSON.stringify({ ok: false, error: e.message }), {
+        status: 500,
+        headers: { "Content-Type": "application/json", ...getCORS(request) },
+      });
+    }
+  },
+};

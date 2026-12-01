@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matériels — Camusat BF Stock</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<!-- Modal ajout/édition -->
+<div class="modal-overlay" id="modal-mat">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Ajouter un matériel</h3>
+      <button class="modal-close" onclick="closeModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Référence <span>*</span></label>
+            <input class="form-input" id="m-ref" placeholder="Ex: ANT-GSM-900">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Catégorie <span>*</span></label>
+            <select class="form-select" id="m-cat">
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Nom du matériel <span>*</span></label>
+          <input class="form-input" id="m-nom" placeholder="Ex: Antenne GSM 900MHz">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Unité <span>*</span></label>
+            <select class="form-select" id="m-unite">
+              <option value="unité">Unité</option>
+              <option value="m">Mètre (m)</option>
+              <option value="kg">Kilogramme (kg)</option>
+              <option value="lot">Lot</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Prix unitaire (FCFA)</label>
+            <input class="form-input" id="m-prix" type="number" placeholder="Ex: 45000">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Quantité initiale <span>*</span></label>
+            <input class="form-input" id="m-qte" type="number" min="0" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Seuil d'alerte <span>*</span></label>
+            <input class="form-input" id="m-seuil" type="number" min="0" placeholder="Ex: 10">
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-blue" id="btn-save-mat" onclick="saveMateriel()"><i class="ti ti-check"></i> Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+// Auth guard
+const _token = localStorage.getItem("camusat_token");
+const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
+if (!_token || !_user) window.location.href = "login.html";
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+let allMateriels = [];
+let editId = null;
+let filterCat = 'all', filterStatus = 'all', searchQ = '';
+
+const canEdit = ['admin','gestionnaire_stock'].includes(_user?.role);
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('materiels')}
+  <div class="main">
+    ${renderTopbar('Matériels en stock', todayLabel(), `
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV()"><i class="ti ti-file-export"></i> Exporter</button>
+      ${canEdit ? `<button class="btn btn-blue" onclick="openModal()"><i class="ti ti-plus"></i> Ajouter matériel</button>` : ''}
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab active" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab" href="historique.html"><i class="ti ti-arrows-exchange"></i> Historique</a>
+    </nav>
+    <main class="content">
+      <div class="page-header">
+        <div class="page-header-left">
+          <h2>Liste des matériels</h2>
+          <p id="count-label">Chargement…</p>
+        </div>
+        <div class="page-header-right">
+          ${['admin','gestionnaire_stock'].includes(_user?.role) ? `<a class="btn btn-ghost btn-sm" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée</a>` : ''}
+          <a class="btn btn-red btn-sm" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tbl-toolbar" style="flex-wrap:wrap;gap:8px;">
+          <div style="position:relative;flex:1;min-width:220px;">
+            <i class="ti ti-search" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:14px;pointer-events:none;"></i>
+            <input class="tbl-search" id="search" placeholder="Rechercher par nom, référence…"
+              style="padding-left:32px;width:100%;"
+              oninput="searchQ=this.value;currentPage=1;renderTable();showSuggestions(this.value)"
+              onblur="setTimeout(()=>hideSuggestions(),200)"
+              onfocus="showSuggestions(this.value)"
+              autocomplete="off">
+            <div id="search-suggestions" style="
+              display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:999;
+              background:var(--bg-card);border:1px solid var(--border);border-radius:10px;
+              box-shadow:0 8px 24px rgba(0,0,0,.35);max-height:260px;overflow-y:auto;
+            "></div>
+          </div>
+          <select class="tbl-select" id="filter-cat" onchange="filterCat=this.value;currentPage=1;renderTable()">
+            <option value="all">Toutes catégories</option>
+          </select>
+          <select class="tbl-select" onchange="filterStatus=this.value;currentPage=1;renderTable()">
+            <option value="all">Tous statuts</option>
+            <option value="ok">En stock</option>
+            <option value="bas">Stock bas</option>
+            <option value="epuise">Épuisé</option>
+          </select>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Référence</th>
+              <th>Matériel</th>
+              <th>Catégorie</th>
+              <th>Quantité</th>
+              <th>Seuil</th>
+              <th>Unité</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-body"><tr><td colspan="8" class="no-results">Chargement…</td></tr></tbody>
+        </table>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </main>
+  </div>
+`;
+
+let currentPage = 1;
+const PER_PAGE = 50;
+
+function getFiltered() {
+  return allMateriels.filter(m => {
+    const q = searchQ.toLowerCase();
+    const matchQ = !q || (m.nom||'').toLowerCase().includes(q) || (m.ref||'').toLowerCase().includes(q);
+    const matchC = filterCat === 'all' || m.categorie === filterCat;
+    const st = getStockStatus(m);
+    const matchS = filterStatus === 'all' || st.cls.replace('status-','') === filterStatus;
+    return matchQ && matchC && matchS;
+  });
+}
+
+function renderTable() {
+  const filtered = getFiltered();
+  const total = filtered.length;
+  const pages = Math.ceil(total / PER_PAGE) || 1;
+  if (currentPage > pages) currentPage = 1;
+  const slice = filtered.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
+  const totalQte = allMateriels.reduce((s,m) => s + (m.qte||0), 0);
+
+  document.getElementById('count-label').textContent = `${total} matériel${total>1?'s':''} · ${totalQte} unités totales`;
+
+  const tbody = document.getElementById('tbl-body');
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="no-results"><i class="ti ti-search"></i> Aucun matériel trouvé</td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(m => {
+      const st = getStockStatus(m);
+      const pct = Math.min(100, Math.round((m.qte||0) / ((m.seuil||2) * 3) * 100));
+      const barColor = m.qte === 0 ? 'var(--red)' : m.qte <= m.seuil ? '#f59e0b' : 'var(--success)';
+      return `<tr>
+        <td><span style="font-family:monospace;font-size:11px;background:var(--border);padding:2px 7px;border-radius:4px;color:var(--text-secondary)">${m.ref||'—'}</span></td>
+        <td><div class="prod-name">${m.nom}</div></td>
+        <td><span style="font-size:11px;color:var(--blue);background:var(--blue-light);padding:2px 8px;border-radius:20px;">${m.categorie||'—'}</span></td>
+        <td>
+          <div style="font-size:15px;font-weight:700;color:${m.qte===0?'var(--red)':m.qte<=m.seuil?'#b96c00':'var(--gray-900)'}">${m.qte||0}</div>
+          <div style="width:60px;height:4px;background:var(--border);border-radius:2px;margin-top:3px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${barColor};border-radius:2px;"></div>
+          </div>
+        </td>
+        <td style="color:var(--text-muted);font-size:12px;">${m.seuil||2}</td>
+        <td style="color:var(--text-muted);font-size:12px;">${m.unite||'U'}</td>
+        <td><span class="badge badge-${st.cls.replace('status-','')}">${st.label}</span></td>
+        <td>
+          ${canEdit ? `<div style="display:flex;gap:5px;">
+            <button class="btn btn-ghost btn-sm" onclick="openModal('${m.id}')" title="Modifier"><i class="ti ti-edit"></i></button>
+            ${_user?.role==='admin'?`<button class="btn btn-sm" style="background:var(--red-light);color:var(--red);border-color:var(--red-mid);" onclick="deleteMat('${m.id}')" title="Supprimer"><i class="ti ti-trash"></i></button>`:''}
+          </div>` : '—'}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  const pag = document.getElementById('pagination');
+  pag.innerHTML = `
+    <div class="pagination-info">${(currentPage-1)*PER_PAGE+1}–${Math.min(currentPage*PER_PAGE, total)} sur ${total}</div>
+    <div class="pagination-btns">
+      <button class="page-btn" onclick="changePage(${currentPage-1})" ${currentPage===1?'disabled':''}><i class="ti ti-chevron-left" style="font-size:14px"></i></button>
+      ${Array.from({length:pages},(_,i)=>`<button class="page-btn ${i+1===currentPage?'active':''}" onclick="changePage(${i+1})">${i+1}</button>`).join('')}
+      <button class="page-btn" onclick="changePage(${currentPage+1})" ${currentPage===pages?'disabled':''}><i class="ti ti-chevron-right" style="font-size:14px"></i></button>
+    </div>
+  `;
+}
+
+function changePage(p) {
+  const pages = Math.ceil(getFiltered().length / PER_PAGE) || 1;
+  if (p < 1 || p > pages) return;
+  currentPage = p; renderTable();
+}
+
+function openModal(id = null) {
+  editId = id;
+  document.getElementById('modal-title').textContent = id ? 'Modifier le matériel' : 'Ajouter un matériel';
+  if (id) {
+    const m = allMateriels.find(x => x.id === id);
+    if (m) {
+      document.getElementById('m-ref').value   = m.ref || '';
+      document.getElementById('m-nom').value   = m.nom || '';
+      document.getElementById('m-cat').value   = m.categorie || '';
+      document.getElementById('m-unite').value = m.unite || 'unité';
+      document.getElementById('m-prix').value  = m.prix || '';
+      document.getElementById('m-qte').value   = m.qte || 0;
+      document.getElementById('m-seuil').value = m.seuil || 2;
+    }
+  } else {
+    ['m-ref','m-nom','m-prix','m-qte','m-seuil'].forEach(i => document.getElementById(i).value = '');
+  }
+  document.getElementById('modal-mat').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-mat').classList.remove('open'); editId = null; }
+
+async function saveMateriel() {
+  const ref   = document.getElementById('m-ref').value.trim();
+  const nom   = document.getElementById('m-nom').value.trim();
+  const cat   = document.getElementById('m-cat').value;
+  const unite = document.getElementById('m-unite').value;
+  const prix  = parseInt(document.getElementById('m-prix').value) || 0;
+  const qte   = parseInt(document.getElementById('m-qte').value) || 0;
+  const seuil = parseInt(document.getElementById('m-seuil').value) || 2;
+  if (!nom) { showToast('Veuillez remplir le nom.', 'error'); return; }
+
+  const url    = editId ? `${API}/api/materiels/${editId}` : `${API}/api/materiels`;
+  const method = editId ? 'PUT' : 'POST';
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+    body: JSON.stringify({ ref, nom, categorie: cat, unite, prix, qte, seuil })
+  });
+  const data = await res.json();
+  if (data.ok) {
+    showToast(editId ? 'Matériel modifié.' : 'Matériel ajouté.', 'success');
+    closeModal();
+    loadMateriels();
+  } else {
+    showToast(data.error || 'Erreur serveur.', 'error');
+  }
+}
+
+async function deleteMat(id) {
+  const m = allMateriels.find(x => x.id === id);
+  if (!confirm(`Supprimer "${m?.nom}" ?`)) return;
+  const res = await fetch(`${API}/api/materiels/${id}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${_token}` }
+  });
+  const data = await res.json();
+  if (data.ok) { showToast('Matériel supprimé.', 'warning'); loadMateriels(); }
+  else showToast(data.error || 'Erreur.', 'error');
+}
+
+function exportCSV() {
+  const rows = [['Référence','Nom','Catégorie','Quantité','Seuil','Unité','Statut']];
+  allMateriels.forEach(m => {
+    rows.push([m.ref, m.nom, m.categorie, m.qte, m.seuil, m.unite, getStockStatus(m).label]);
+  });
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,﻿' + encodeURIComponent(csv);
+  a.download = 'camusat_materiels.csv';
+  a.click();
+  showToast('Export CSV téléchargé.', 'success');
+}
+
+// ─── Autocomplete ──────────────────────────
+function showSuggestions(q) {
+  const box = document.getElementById('search-suggestions');
+  q = q.trim();
+  if (!q || q.length < 2) { box.style.display = 'none'; return; }
+  const matches = allMateriels
+    .filter(m => (m.nom||'').toLowerCase().includes(q.toLowerCase()) || (m.ref||'').toLowerCase().includes(q.toLowerCase()))
+    .slice(0, 8);
+  if (!matches.length) { box.style.display = 'none'; return; }
+  box.innerHTML = matches.map(m => {
+    const status = getStockStatus(m);
+    const hl = txt => (txt||'').replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), x => `<mark style="background:rgba(227,30,36,.25);color:var(--red);border-radius:2px;">${x}</mark>`);
+    return `<div onclick="selectSuggestion('${m.id}')" style="
+      padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;
+      border-bottom:1px solid var(--border);transition:background .1s;
+    " onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background=''">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12.5px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hl(m.nom)}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:1px;font-family:monospace;">${hl(m.ref)}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <span class="badge badge-${status.cls.replace('status-','')}" style="font-size:10px;">${m.qte} ${m.unite||'U'}</span>
+      </div>
+    </div>`;
+  }).join('');
+  box.style.display = 'block';
+}
+
+function hideSuggestions() {
+  const box = document.getElementById('search-suggestions');
+  if (box) box.style.display = 'none';
+}
+
+function selectSuggestion(matId) {
+  const m = allMateriels.find(x => x.id === matId);
+  if (!m) return;
+  document.getElementById('search').value = m.nom;
+  searchQ = m.nom;
+  hideSuggestions();
+  renderTable();
+  setTimeout(() => {
+    const rows = document.querySelectorAll('#tbl-body tr');
+    rows.forEach(row => {
+      if (row.textContent.includes(m.ref)) {
+        row.style.background = 'rgba(227,30,36,.08)';
+        row.scrollIntoView({ behavior:'smooth', block:'nearest' });
+        setTimeout(() => row.style.background = '', 1500);
+      }
+    });
+  }, 100);
+}
+
+// ─── Chargement depuis l'API ──────────────
+async function loadMateriels() {
+  document.getElementById('tbl-body').innerHTML = `<tr><td colspan="8" class="no-results">Chargement…</td></tr>`;
+  try {
+    const res = await fetch(`${API}/api/materiels`, {
+      headers: { 'Authorization': `Bearer ${_token}` }
+    });
+    if (res.status === 401) { window.location.href = 'login.html'; return; }
+    const data = await res.json();
+    if (!data.ok) { showToast('Erreur chargement matériels.', 'error'); return; }
+    allMateriels = data.materiels;
+
+    // Catégories dynamiques
+    const cats = [...new Set(allMateriels.map(m => m.categorie).filter(Boolean))].sort();
+    const selFilter = document.getElementById('filter-cat');
+    selFilter.innerHTML = '<option value="all">Toutes catégories</option>' +
+      cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    const selModal = document.getElementById('m-cat');
+    selModal.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+    renderTable();
+  } catch(e) {
+    showToast('Erreur réseau. Vérifiez votre connexion.', 'error');
+  }
+}
+
+loadMateriels();
+</script>
+</body>
+</html>
