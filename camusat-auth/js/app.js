@@ -300,6 +300,7 @@ function renderSidebarAuth(activePage) {
     <a class="sb-item ${activePage==='admin'?'active':''}" href="admin.html"><i class="ti ti-users"></i> Utilisateurs</a>
     <a class="sb-item ${activePage==='gestion-droits'?'active':''}" href="gestion-droits.html"><i class="ti ti-shield-check"></i> Droits d'accès</a>
     <a class="sb-item ${activePage==='beneficiaires'?'active':''}" href="beneficiaires.html"><i class="ti ti-friends"></i> Bénéficiaires</a>
+    <a class="sb-item ${activePage==='import-stock'?'active':''}" href="import-stock.html"><i class="ti ti-upload"></i> Import Stock</a>
     ` : ''}
     <div class="sb-section">Compte</div>
     <a class="sb-item sb-societe-switcher ${activePage==='company-select'?'active':''}" href="company-select.html"><i class="ti ti-building-community"></i> Compte Stock <span class="sb-societe-badge">${getSociete().toUpperCase()}</span></a>
