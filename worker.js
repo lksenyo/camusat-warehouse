@@ -572,6 +572,21 @@ export default {
         return json({ ok: true, message: "Matériel supprimé." });
       }
 
+      // ── POST /api/admin/update-stock ─────────────────────
+      // Bulk update materiels.qte — admin only
+      if (path === "/api/admin/update-stock" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé — admin uniquement.", 403);
+        const { items } = await request.json(); // [{id, qte}]
+        if (!Array.isArray(items) || !items.length) return err("Tableau items vide.");
+        const stmts = items
+          .filter(it => it.id && it.qte !== undefined && it.qte >= 0)
+          .map(it => env.DB.prepare("UPDATE materiels SET qte=? WHERE id=?").bind(Math.round(it.qte), it.id));
+        if (!stmts.length) return err("Aucun item valide.");
+        await env.DB.batch(stmts);
+        return json({ ok: true, updated: stmts.length });
+      }
+
       // ── GET /api/debug-schema (TEMP) ───────────────────
       if (path === "/api/debug-schema" && method === "GET") {
         const cols = await env.DB.prepare("PRAGMA table_info(mouvements)").all();

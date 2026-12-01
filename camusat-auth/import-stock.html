@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Import Stock — Camusat BF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+.upload-zone    { border:2px dashed var(--border);border-radius:12px;padding:48px 24px;text-align:center;
+                  cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:20px; }
+.upload-zone:hover { border-color:var(--red);background:rgba(220,38,38,.04); }
+.upload-zone i  { font-size:48px;opacity:.35;margin-bottom:12px; }
+.upload-zone p  { color:var(--text-muted);font-size:14px; }
+.upload-zone input { display:none; }
+.stock-table    { width:100%;border-collapse:collapse;font-size:12px; }
+.stock-table th { background:var(--bg-input);padding:9px 12px;text-align:left;font-size:11px;
+                  color:var(--text-muted);border-bottom:1px solid var(--border);white-space:nowrap; }
+.stock-table td { padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle; }
+.stock-table tr:hover td { background:rgba(255,255,255,.03); }
+.match-ok       { color:#34d399;font-size:11px;display:flex;align-items:center;gap:4px; }
+.match-err      { color:#f87171;font-size:11px;display:flex;align-items:center;gap:4px; }
+.mat-select     { width:100%;font-size:11px;padding:4px 7px;border-radius:5px;border:1px solid var(--border);
+                  background:var(--bg-input);color:var(--text-primary); }
+.stats-bar      { display:flex;gap:16px;margin-bottom:16px;padding:12px 16px;
+                  background:var(--bg-input);border-radius:8px;border:1px solid var(--border); }
+.stat-item      { display:flex;flex-direction:column;gap:2px; }
+.stat-label     { font-size:10px;color:var(--text-muted);text-transform:uppercase; }
+.stat-val       { font-size:18px;font-weight:700;color:var(--text-primary); }
+.stat-val.green { color:#34d399; }
+.stat-val.red   { color:#f87171; }
+.progress-bar   { height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin:8px 0; }
+.progress-fill  { height:100%;background:#34d399;width:0;transition:width .3s; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script src="js/app.js"></script>
+<script>
+const _token = localStorage.getItem("camusat_token");
+const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
+if (!_token || !_user) { window.location.href = "login.html"; }
+if (_user && _user.role !== "admin") { alert("Accès réservé aux administrateurs."); window.location.href = "index.html"; }
+
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+let allMateriels = [];
+let stockRows    = [];  // [{code, designation, unite, qte, matched, selected}]
+
+document.getElementById('app').innerHTML = `
+  ${renderSidebarAuth('admin')}
+  <div class="main">
+    ${renderTopbar('Import Stock', todayLabel(), `
+      <a class="btn btn-ghost btn-sm" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="btn btn-ghost btn-sm" href="admin.html"><i class="ti ti-settings"></i> Admin</a>
+    `)}
+    <nav class="tabs">
+      <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
+      <a class="tab" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
+      <a class="tab" href="admin.html"><i class="ti ti-settings"></i> Admin</a>
+      <a class="tab active"><i class="ti ti-upload"></i> Import Stock</a>
+    </nav>
+    <main class="content">
+      <div class="card fade-in" style="max-width:1100px;">
+        <div class="card-head">
+          <h3><i class="ti ti-upload" style="color:#34d399"></i> Mise à jour stock depuis XLSX</h3>
+        </div>
+        <div class="card-body" style="padding:20px;">
+          <p style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+            Importez le fichier <strong>STOCK CONSOMMABLES BL5</strong> pour mettre à jour les quantités en stock.
+            Les matériels sont associés automatiquement par code ou désignation.
+          </p>
+
+          <!-- Upload zone -->
+          <div class="upload-zone" onclick="document.getElementById('stock-file').click()">
+            <i class="ti ti-file-spreadsheet"></i>
+            <p>Cliquer pour sélectionner le fichier XLSX de stock</p>
+            <p style="font-size:11px;margin-top:4px;">Format: STOCK CONSOMMABLES BL5 ...</p>
+            <input type="file" id="stock-file" accept=".xlsx,.xls" onchange="handleStockFile(this)">
+          </div>
+
+          <!-- Stats -->
+          <div id="stats-bar" style="display:none;" class="stats-bar">
+            <div class="stat-item"><span class="stat-label">Total lignes</span><span class="stat-val" id="st-total">0</span></div>
+            <div class="stat-item"><span class="stat-label">Associés</span><span class="stat-val green" id="st-matched">0</span></div>
+            <div class="stat-item"><span class="stat-label">Non trouvés</span><span class="stat-val red" id="st-unmatched">0</span></div>
+            <div class="stat-item"><span class="stat-label">Sélectionnés</span><span class="stat-val" id="st-selected">0</span></div>
+          </div>
+
+          <!-- Progress -->
+          <div class="progress-bar" id="import-progress" style="display:none;"><div class="progress-fill" id="progress-fill"></div></div>
+
+          <!-- Table -->
+          <div id="stock-table-wrap" style="display:none;overflow-x:auto;">
+            <table class="stock-table" id="stock-table">
+              <thead><tr>
+                <th><input type="checkbox" id="chk-all" onchange="toggleAll(this.checked)"></th>
+                <th>Code</th>
+                <th style="min-width:280px;">Désignation (fichier)</th>
+                <th>Unité</th>
+                <th>Qté fichier</th>
+                <th style="min-width:260px;">Matériel D1 associé</th>
+                <th>Stock actuel D1</th>
+              </tr></thead>
+              <tbody id="stock-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Footer -->
+          <div id="import-footer" style="display:none;margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <span id="footer-status" style="font-size:13px;color:var(--text-muted);"></span>
+            <button class="btn btn-green" id="btn-apply" onclick="applyImport()" style="display:none;">
+              <i class="ti ti-check"></i> Appliquer la mise à jour
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+`;
+
+// ── Handle file ───────────────────────────────────────────────────────────────
+function handleStockFile(inp) {
+  const file = inp.files[0];
+  if (!file) return;
+  document.getElementById('stats-bar').style.display = 'none';
+  document.getElementById('stock-table-wrap').style.display = 'none';
+  document.getElementById('import-footer').style.display = 'none';
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const wb   = XLSX.read(evt.target.result, {type:'array', raw:false});
+      const ws   = wb.Sheets[wb.SheetNames[0]];
+      const data = XLSX.utils.sheet_to_json(ws, {header:1, defval:null, raw:false});
+      // Headers at row 4 (index 3): Code, Désignation, Unité, Stock Mini, Stock Actuel (Qté),...
+      stockRows = [];
+      for (let i = 4; i < data.length; i++) {
+        const row = data[i];
+        if (!row || !row[0]) continue; // No code
+        const code  = (row[0]||'').toString().trim();
+        const desig = (row[1]||'').toString().trim().replace(/\n/g,' ');
+        if (!code || !desig) continue;
+        const unite = (row[2]||'U').toString().trim();
+        const qte   = parseFloat((row[4]||'0').toString().replace(',','.')) || 0;
+        // Match by reference code or by name
+        const dl = desig.toLowerCase();
+        const matched = allMateriels.find(m =>
+          m.ref?.toLowerCase() === code.toLowerCase() ||
+          m.nom.toLowerCase() === dl ||
+          m.nom.toLowerCase().replace(/\s+/g,' ').trim() === dl.replace(/\s+/g,' ').trim()
+        );
+        stockRows.push({ code, desig, unite, qte, matched, selected: !!matched });
+      }
+      renderStockTable();
+      updateStats();
+      document.getElementById('stats-bar').style.display = 'flex';
+      document.getElementById('stock-table-wrap').style.display = 'block';
+      document.getElementById('import-footer').style.display = 'flex';
+      document.getElementById('btn-apply').style.display = 'flex';
+    } catch(e) {
+      showToast('Erreur lecture fichier: ' + e.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Render table ──────────────────────────────────────────────────────────────
+function renderStockTable() {
+  const matOpts = allMateriels.map(m =>
+    `<option value="${m.id}">${m.nom}${m.ref?' ('+m.ref+')':''}</option>`
+  ).join('');
+
+  let html = '';
+  stockRows.forEach((r, i) => {
+    const opts = matOpts.replace(`value="${r.matched?.id}"`, `value="${r.matched?.id}" selected`);
+    html += `<tr>
+      <td><input type="checkbox" class="row-chk" data-i="${i}" ${r.selected?'checked':''}
+          onchange="stockRows[${i}].selected=this.checked;updateStats()"></td>
+      <td style="font-weight:700;color:var(--text-muted);font-size:11px;">${r.code}</td>
+      <td style="max-width:300px;white-space:normal;line-height:1.3;">${r.desig}</td>
+      <td style="color:var(--text-muted);">${r.unite}</td>
+      <td style="font-weight:700;font-size:14px;color:#34d399;">${r.qte}</td>
+      <td>
+        ${r.matched
+          ? `<div class="match-ok"><i class="ti ti-circle-check"></i>${r.matched.nom}</div>`
+          : `<div class="match-err"><i class="ti ti-alert-circle"></i>Non trouvé</div>`}
+        <select class="mat-select" data-i="${i}" onchange="onMatChange(${i},this.value)">
+          <option value="">${r.matched?'— Changer —':'— Associer manuellement —'}</option>
+          ${opts}
+        </select>
+      </td>
+      <td style="color:var(--text-muted);font-size:12px;">${r.matched ? (r.matched.qte ?? '—') : '—'}</td>
+    </tr>`;
+  });
+  document.getElementById('stock-tbody').innerHTML = html;
+}
+
+function onMatChange(i, matId) {
+  const mat = allMateriels.find(m => m.id === matId);
+  stockRows[i].matched = mat || null;
+  stockRows[i].selected = !!mat;
+  renderStockTable();
+  updateStats();
+}
+
+function toggleAll(checked) {
+  stockRows.forEach((r,i) => { if (r.matched) r.selected = checked; });
+  document.querySelectorAll('.row-chk').forEach(c => {
+    if (stockRows[parseInt(c.dataset.i)]?.matched) c.checked = checked;
+  });
+  updateStats();
+}
+
+function updateStats() {
+  const total     = stockRows.length;
+  const matched   = stockRows.filter(r => r.matched).length;
+  const unmatched = total - matched;
+  const selected  = stockRows.filter(r => r.selected && r.matched).length;
+  document.getElementById('st-total').textContent     = total;
+  document.getElementById('st-matched').textContent   = matched;
+  document.getElementById('st-unmatched').textContent = unmatched;
+  document.getElementById('st-selected').textContent  = selected;
+  const btn = document.getElementById('btn-apply');
+  if (btn) {
+    btn.innerHTML = `<i class="ti ti-check"></i> Appliquer mise à jour (${selected} matériels)`;
+    btn.style.display = selected > 0 ? 'flex' : 'none';
+  }
+  const fStatus = document.getElementById('footer-status');
+  if (fStatus) fStatus.textContent = `${selected} matériel(s) sélectionné(s) pour mise à jour`;
+}
+
+// ── Apply import ──────────────────────────────────────────────────────────────
+async function applyImport() {
+  const toUpdate = stockRows.filter(r => r.selected && r.matched);
+  if (!toUpdate.length) { showToast('Aucun matériel sélectionné.', 'error'); return; }
+
+  const confirmMsg = `Mettre à jour ${toUpdate.length} matériel(s) ?\n\nCette action remplacera les quantités actuelles en stock par les valeurs du fichier.`;
+  if (!confirm(confirmMsg)) return;
+
+  const btn = document.getElementById('btn-apply');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader"></i> Application…';
+
+  const progress = document.getElementById('import-progress');
+  const fill     = document.getElementById('progress-fill');
+  progress.style.display = 'block';
+
+  const items = toUpdate.map(r => ({ id: r.matched.id, qte: r.qte }));
+  fill.style.width = '30%';
+
+  try {
+    const res  = await fetch(`${API}/api/admin/update-stock`, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'Authorization':`Bearer ${_token}` },
+      body: JSON.stringify({ items })
+    });
+    fill.style.width = '80%';
+    const data = await res.json();
+    fill.style.width = '100%';
+    setTimeout(() => { progress.style.display = 'none'; fill.style.width = '0'; }, 800);
+
+    if (data.ok) {
+      showToast(`✓ ${data.updated} matériel(s) mis à jour avec succès`, 'success');
+      btn.innerHTML = `<i class="ti ti-check"></i> ${data.updated} mis à jour ✓`;
+      // Update local display
+      toUpdate.forEach(r => {
+        const lm = allMateriels.find(m => m.id === r.matched.id);
+        if (lm) lm.qte = r.qte;
+      });
+      renderStockTable();
+      updateStats();
+    } else {
+      showToast('Erreur: ' + (data.error || 'inconnue'), 'error');
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-check"></i> Réessayer';
+    }
+  } catch(e) {
+    showToast('Erreur réseau: ' + e.message, 'error');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ti ti-check"></i> Réessayer';
+    progress.style.display = 'none';
+  }
+}
+
+// ── Load materiels ────────────────────────────────────────────────────────────
+async function loadData() {
+  try {
+    const res  = await fetch(`${API}/api/materiels?societe=${getSociete()}`,
+      { headers: { 'Authorization': `Bearer ${_token}` } });
+    const data = await res.json();
+    if (data.ok) allMateriels = data.materiels;
+  } catch(e) {
+    showToast('Erreur chargement matériels', 'error');
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>
