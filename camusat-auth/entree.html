@@ -502,9 +502,9 @@ async function confirmImport() {
 
   for (const row of toImport) {
     try {
-      const res = await fetch(\`\${API}/api/mouvements\`, {
+      const res = await fetch(`${API}/api/mouvements`, {
         method: 'POST',
-        headers: { 'Content-Type':'application/json', 'Authorization':\`Bearer \${_token}\` },
+        headers: { 'Content-Type':'application/json', 'Authorization':`Bearer ${_token}` },
         body: JSON.stringify({
           type: 'entree',
           materiel_id: row.matched.id,
@@ -513,7 +513,7 @@ async function confirmImport() {
           responsable: _user?.nom || 'Import',
           destination: prov,
           bon,
-          motif: row.obs || \`Import fiche \${bon}\`,
+          motif: row.obs || `Import fiche ${bon}`,
           date: dateStr,
           societe: getSociete()
         })
@@ -526,11 +526,11 @@ async function confirmImport() {
 
   btn.disabled = false;
   if (errors === 0) {
-    showToast(\`✓ \${ok} entrée(s) importée(s) avec succès\`, 'success');
+    showToast(`✓ ${ok} entrée(s) importée(s) avec succès`, 'success');
     closeImportModal();
     await loadData();
   } else {
-    showToast(\`\${ok} OK, \${errors} erreur(s)\`, 'warning');
+    showToast(`${ok} OK, ${errors} erreur(s)`, 'warning');
     btn.innerHTML = '<i class="ti ti-check"></i> Importer';
   }
 }
