@@ -532,7 +532,7 @@ function onBaseChange() {
   document.getElementById('s-resp').value = base?.responsable || '';
 
   const selBenef     = document.getElementById('s-beneficiaire');
-  const filteredTech = baseId ? allTechniciens.filter(t => t.base_id === baseId) : [];
+  const filteredTech = baseId ? allTechniciens : [];
   selBenef.innerHTML = filteredTech.length
     ? '<option value="">— Sélectionner un technicien —</option>' + filteredTech.map(t => `<option value="${t.nom}">${t.nom}</option>`).join('')
     : '<option value="">— Sélectionner d\'abord une base —</option>';
