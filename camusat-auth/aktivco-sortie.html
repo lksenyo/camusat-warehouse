@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Nouvelle Demande de Sortie</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
+.topbar{background:#1a1f2e;border-bottom:1px solid #2d3748;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+.topbar h1{font-size:1.1rem;font-weight:600}span.akt{color:#f6ad55}
+.topbar-right{display:flex;gap:12px;align-items:center}
+.topbar-right a{color:#a0aec0;text-decoration:none;font-size:.85rem}
+.topbar-right a:hover{color:#f6ad55}
+.nav-links{display:flex;gap:16px}
+.main{max-width:900px;margin:32px auto;padding:0 16px}
+h2{font-size:1.1rem;margin-bottom:20px;color:#fff}
+.form-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:28px;margin-bottom:24px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.form-row.single{grid-template-columns:1fr}
+label{display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px}
+input,select{width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.9rem;outline:none}
+input:focus,select:focus{border-color:#f6ad55}
+select option{background:#1a1f2e}
+.section-title{font-size:.85rem;font-weight:600;color:#f6ad55;text-transform:uppercase;letter-spacing:.5px;margin:20px 0 12px}
+/* Table matériels */
+.mat-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.mat-table th{background:#0f1117;color:#a0aec0;padding:8px 10px;text-align:left;font-weight:500;border-bottom:1px solid #2d3748}
+.mat-table td{padding:7px 10px;border-bottom:1px solid #1e2535;vertical-align:middle}
+.mat-table tr:hover td{background:#1e2535}
+.mat-table input{padding:5px 8px;font-size:.82rem;width:70px}
+.btn-del{background:none;border:none;color:#fc8181;cursor:pointer;font-size:1rem;padding:0 4px}
+.btn-del:hover{color:#feb2b2}
+/* Article search */
+.search-bar{display:flex;gap:8px;margin-bottom:12px}
+.search-bar input{flex:1}
+.search-bar button{padding:8px 16px;background:#2d3748;border:none;border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:.85rem;white-space:nowrap}
+.search-bar button:hover{background:#374151}
+.search-results{background:#0f1117;border:1px solid #2d3748;border-radius:7px;max-height:200px;overflow-y:auto;display:none}
+.search-result-item{padding:8px 12px;cursor:pointer;font-size:.85rem;border-bottom:1px solid #1e2535}
+.search-result-item:hover{background:#1a1f2e;color:#f6ad55}
+/* Badges */
+.badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:.72rem;font-weight:600}
+.badge-og{background:#1a4731;color:#68d391}
+.badge-r{background:#2d2b1a;color:#f6e05e}
+.badge-ee{background:#1a2d4f;color:#63b3ed}
+.badge-u{background:#2d1a4f;color:#b794f4}
+.badge-s{background:#2d2d2d;color:#a0aec0}
+/* Buttons */
+.btn-primary{padding:11px 28px;background:#f6ad55;color:#0f1117;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-size:.95rem;transition:opacity .2s}
+.btn-primary:hover{opacity:.85}
+.btn-secondary{padding:11px 20px;background:#2d3748;color:#e2e8f0;border:none;border-radius:8px;cursor:pointer;font-size:.9rem}
+.btn-secondary:hover{background:#374151}
+.btn-add{padding:7px 14px;background:#2d3748;border:1px solid #4a5568;border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:.82rem}
+.btn-add:hover{background:#374151}
+.form-footer{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.msg{padding:10px 16px;border-radius:8px;margin-top:12px;font-size:.85rem;display:none}
+.msg.ok{background:#1a4731;color:#68d391;display:block}
+.msg.err{background:#2d1515;color:#fc8181;display:block}
+.empty{color:#4a5568;font-size:.85rem;padding:12px;text-align:center}
+.lot-info{font-size:.8rem;color:#718096;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="akt">AKTIVCO</span> — Nouvelle demande de sortie</h1>
+  <div class="topbar-right">
+    <div class="nav-links">
+      <a href="/aktivco-demandes.html">Mes demandes</a>
+      <a href="/aktivco-login.html" onclick="logout();return false;">Déconnexion</a>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="form-card">
+    <div class="form-row">
+      <div>
+        <label>Lot *</label>
+        <select id="lot" onchange="onLotChange()">
+          <option value="">— Sélectionner —</option>
+          <option value="OG">OG — Nouveau Déploiement</option>
+          <option value="R">Recapex</option>
+          <option value="EE">Energy Efficiency</option>
+          <option value="U">Upgrade</option>
+          <option value="S">Spare</option>
+        </select>
+      </div>
+      <div>
+        <label>Nom du site *</label>
+        <input id="site_nom" type="text" placeholder="ex: SITE_KOU_001">
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label>Code projet</label>
+        <input id="projet_code" type="text" placeholder="ex: BF-2026-0045">
+      </div>
+      <div id="typo-wrap" style="display:none">
+        <label>Typologie *</label>
+        <select id="typology_id" onchange="onTypoChange()">
+          <option value="">— Sélectionner —</option>
+        </select>
+        <div class="lot-info" id="typo-info"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Matériels -->
+  <div class="form-card">
+    <div class="section-title">Matériels à sortir</div>
+
+    <!-- Recherche (lot non-OG) -->
+    <div id="search-block" style="display:none">
+      <div class="search-bar">
+        <input id="search-input" type="text" placeholder="Rechercher un article..." oninput="onSearch()">
+        <button onclick="clearSearch()">✕ Vider</button>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <!-- Tableau BOM -->
+    <table class="mat-table">
+      <thead>
+        <tr>
+          <th>ID Article</th>
+          <th>Désignation</th>
+          <th>Qté</th>
+          <th>Unité</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="items-tbody">
+        <tr><td colspan="5" class="empty">Sélectionnez un lot et une typologie pour afficher les matériels.</td></tr>
+      </tbody>
+    </table>
+
+    <div id="msg" class="msg"></div>
+    <div class="form-footer">
+      <button class="btn-secondary" onclick="window.location='/aktivco-demandes.html'">Annuler</button>
+      <button class="btn-primary" onclick="soumettre()">Soumettre la demande</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+let TOKEN = localStorage.getItem("aktivco_token") || "";
+let USER  = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
+let allArticles = [];
+let items = []; // {article_id, libelle, quantite, unite}
+
+if (!TOKEN) window.location = "/aktivco-login.html";
+
+function logout(){ localStorage.clear(); window.location="/aktivco-login.html"; }
+
+function auth(){ return { "Content-Type":"application/json", "Authorization":"Bearer "+TOKEN }; }
+
+async function init(){
+  // Charger typologies
+  const r = await fetch(`${API}/api/aktivco/typologies`, {headers:auth()});
+  const d = await r.json();
+  const sel = document.getElementById("typology_id");
+  d.typologies.forEach(t => {
+    const o = document.createElement("option");
+    o.value = t.id; o.textContent = t.nom;
+    sel.appendChild(o);
+  });
+}
+
+async function onLotChange(){
+  const lot = document.getElementById("lot").value;
+  const typoWrap = document.getElementById("typo-wrap");
+  const searchBlock = document.getElementById("search-block");
+  items = [];
+  renderTable();
+  if (!lot) { typoWrap.style.display="none"; searchBlock.style.display="none"; return; }
+  if (lot === "OG") {
+    typoWrap.style.display = "block";
+    searchBlock.style.display = "none";
+    allArticles = [];
+  } else {
+    typoWrap.style.display = "none";
+    searchBlock.style.display = "block";
+    document.getElementById("search-input").value = "";
+    document.getElementById("search-results").style.display = "none";
+    // Charger articles pour ce lot
+    const r = await fetch(`${API}/api/aktivco/articles?lot=${lot}`, {headers:auth()});
+    const d = await r.json();
+    allArticles = d.articles || [];
+  }
+}
+
+async function onTypoChange(){
+  const tid = document.getElementById("typology_id").value;
+  const info = document.getElementById("typo-info");
+  items = [];
+  if (!tid) { renderTable(); info.textContent=""; return; }
+  // Charger BOM
+  const r = await fetch(`${API}/api/aktivco/typologies/${tid}/items`, {headers:auth()});
+  const d = await r.json();
+  items = d.items.map(it => ({
+    article_id: it.article_id,
+    libelle: it.libelle_override || it.libelle,
+    quantite: it.quantite,
+    unite: it.unite_bom || it.unite
+  }));
+  renderTable();
+  info.textContent = `${items.length} article(s) dans le lot standard`;
+}
+
+function renderTable(){
+  const tbody = document.getElementById("items-tbody");
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">Aucun matériel sélectionné.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map((it,i) => `
+    <tr>
+      <td style="color:#a0aec0;font-size:.8rem">${it.article_id}</td>
+      <td>${it.libelle}</td>
+      <td><input type="number" min="0" step="any" value="${it.quantite}" onchange="items[${i}].quantite=+this.value"></td>
+      <td>${it.unite||''}</td>
+      <td><button class="btn-del" onclick="removeItem(${i})" title="Supprimer">🗑</button></td>
+    </tr>
+  `).join("");
+}
+
+function removeItem(i){ items.splice(i,1); renderTable(); }
+
+function onSearch(){
+  const q = document.getElementById("search-input").value.toLowerCase().trim();
+  const res = document.getElementById("search-results");
+  if (!q || q.length < 2) { res.style.display="none"; return; }
+  const matches = allArticles.filter(a =>
+    a.id.toLowerCase().includes(q) || a.libelle.toLowerCase().includes(q)
+  ).slice(0,20);
+  if (!matches.length) { res.style.display="none"; return; }
+  res.style.display = "block";
+  res.innerHTML = matches.map(a => `
+    <div class="search-result-item" onclick="addArticle('${a.id}','${a.libelle.replace(/'/g,"\\'")}','${a.unite||"U"}')">
+      <strong style="color:#f6ad55">${a.id}</strong> — ${a.libelle.substring(0,70)}
+    </div>
+  `).join("");
+}
+
+function clearSearch(){
+  document.getElementById("search-input").value="";
+  document.getElementById("search-results").style.display="none";
+}
+
+function addArticle(id, libelle, unite){
+  // Éviter doublon
+  if (items.find(it=>it.article_id===id)) {
+    showMsg("Cet article est déjà dans la liste.", false);
+    return;
+  }
+  items.push({article_id:id, libelle, quantite:1, unite});
+  renderTable();
+  clearSearch();
+}
+
+async function soumettre(){
+  const lot = document.getElementById("lot").value;
+  const site = document.getElementById("site_nom").value.trim();
+  const projet = document.getElementById("projet_code").value.trim();
+  const typo = document.getElementById("typology_id").value;
+  if (!lot) return showMsg("Veuillez sélectionner un lot.", false);
+  if (!site) return showMsg("Veuillez saisir le nom du site.", false);
+  if (lot==="OG" && !typo) return showMsg("Veuillez sélectionner une typologie.", false);
+  if (!items.length) return showMsg("Ajoutez au moins un matériel.", false);
+  try {
+    const r = await fetch(`${API}/api/aktivco/demandes`, {
+      method: "POST",
+      headers: auth(),
+      body: JSON.stringify({
+        lot, site_nom: site, projet_code: projet||null,
+        typology_id: typo||null,
+        items: items.map(it=>({article_id:it.article_id, libelle:it.libelle, quantite:it.quantite, unite:it.unite}))
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) return showMsg(d.error||"Erreur", false);
+    showMsg(`✅ Demande #${d.id} soumise — en attente de validation N1.`, true);
+    setTimeout(()=>window.location="/aktivco-demandes.html", 2000);
+  } catch(e) { showMsg("Erreur réseau.", false); }
+}
+
+function showMsg(txt, ok){
+  const el = document.getElementById("msg");
+  el.textContent = txt; el.className = "msg " + (ok?"ok":"err");
+}
+
+init();
+</script>
+</body>
+</html>

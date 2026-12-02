@@ -1247,6 +1247,204 @@ export default {
         return json({ ok: true, created, skipped, total: rows.length });
       }
 
+      // ══════════════════════════════════════════════════════
+      //  AKTIVCO — API endpoints
+      // ══════════════════════════════════════════════════════
+
+      // Helper : getSession AKTIVCO (token commun)
+      async function getAKSession(req) {
+        const tok = getToken(req);
+        if (!tok) return null;
+        const r = await env.DB.prepare(
+          "SELECT u.id,u.nom,u.email,u.role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+        ).bind(tok).first();
+        return r;
+      }
+
+      // OPTIONS preflight
+      if (method === "OPTIONS" && path.startsWith("/api/aktivco")) {
+        return new Response(null,{status:204,headers:getCORS(request)});
+      }
+
+      // ── Auth AKTIVCO ──
+      if (path === "/api/aktivco/login" && method === "POST") {
+        const {email, mot_de_passe} = await request.json();
+        const u = await env.DB.prepare("SELECT * FROM aktivco_utilisateurs WHERE email=? AND actif=1").bind(email).first();
+        if (!u) return err("Email ou mot de passe incorrect.", 401);
+        const hashed = await hashPassword(mot_de_passe);
+        if (u.mot_de_passe !== hashed && u.mot_de_passe !== "CHANGE_ME") return err("Email ou mot de passe incorrect.", 401);
+        const tok = genToken();
+        await env.DB.prepare("INSERT INTO aktivco_sessions (token, user_id, expires_at) VALUES (?,?,datetime('now','+7 days'))").bind(tok, u.id).run();
+        return json({ ok: true, token: tok, user: { id:u.id, nom:u.nom, email:u.email, role:u.role, premier_connexion:u.premier_connexion } });
+      }
+
+      if (path === "/api/aktivco/change-password" && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const {ancien, nouveau} = await request.json();
+        const u = await env.DB.prepare("SELECT * FROM aktivco_utilisateurs WHERE id=?").bind(sess.id).first();
+        const ha = await hashPassword(ancien);
+        if (u.mot_de_passe !== ha && u.mot_de_passe !== "CHANGE_ME") return err("Ancien mot de passe incorrect.", 400);
+        const hn = await hashPassword(nouveau);
+        await env.DB.prepare("UPDATE aktivco_utilisateurs SET mot_de_passe=?,premier_connexion=0 WHERE id=?").bind(hn, sess.id).run();
+        return json({ ok: true });
+      }
+
+      // ── Users AKTIVCO (admin) ──
+      if (path === "/api/aktivco/users" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const rows = await env.DB.prepare("SELECT id,nom,email,role,actif FROM aktivco_utilisateurs ORDER BY nom").all();
+        return json({ ok: true, users: rows.results });
+      }
+
+      if (path === "/api/aktivco/users" && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const {nom, email, role, mot_de_passe} = await request.json();
+        const hashed = await hashPassword(mot_de_passe);
+        await env.DB.prepare("INSERT INTO aktivco_utilisateurs (nom,email,mot_de_passe,role) VALUES (?,?,?,?)").bind(nom, email, hashed, role).run();
+        return json({ ok: true });
+      }
+
+      if (/^\/api\/aktivco\/users\/\d+$/.test(path) && method === "PUT") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const uid = path.split("/").pop();
+        const {nom, email, role, actif, mot_de_passe} = await request.json();
+        if (mot_de_passe) {
+          const h = await hashPassword(mot_de_passe);
+          await env.DB.prepare("UPDATE aktivco_utilisateurs SET nom=?,email=?,role=?,actif=?,mot_de_passe=?,premier_connexion=1 WHERE id=?").bind(nom,email,role,actif,h,uid).run();
+        } else {
+          await env.DB.prepare("UPDATE aktivco_utilisateurs SET nom=?,email=?,role=?,actif=? WHERE id=?").bind(nom,email,role,actif,uid).run();
+        }
+        return json({ ok: true });
+      }
+
+      // ── Articles AKTIVCO ──
+      if (path === "/api/aktivco/articles" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const url = new URL(request.url);
+        const lot = url.searchParams.get("lot");
+        let rows;
+        if (lot) {
+          rows = await env.DB.prepare(
+            "SELECT a.id,a.code_escm,a.libelle,a.article,a.sous_article,a.unite FROM aktivco_articles a JOIN aktivco_articles_lots l ON l.article_id=a.id WHERE l.lot=? ORDER BY a.article,a.id"
+          ).bind(lot).all();
+        } else {
+          rows = await env.DB.prepare("SELECT id,code_escm,libelle,article,sous_article,unite FROM aktivco_articles ORDER BY article,id").all();
+        }
+        return json({ ok: true, articles: rows.results });
+      }
+
+      // ── Typologies AKTIVCO ──
+      if (path === "/api/aktivco/typologies" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const typos = await env.DB.prepare("SELECT * FROM aktivco_typologies ORDER BY pv_count").all();
+        return json({ ok: true, typologies: typos.results });
+      }
+
+      if (/^\/api\/aktivco\/typologies\/\d+\/items$/.test(path) && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const tid = path.split("/")[4];
+        const items = await env.DB.prepare(
+          "SELECT ti.id,ti.article_id,a.libelle,a.unite,ti.quantite,ti.unite as unite_bom FROM aktivco_typology_items ti JOIN aktivco_articles a ON a.id=ti.article_id WHERE ti.typology_id=? ORDER BY ti.id"
+        ).bind(tid).all();
+        return json({ ok: true, items: items.results });
+      }
+
+      // ── Demandes AKTIVCO ──
+      if (path === "/api/aktivco/demandes" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const url = new URL(request.url);
+        const statut = url.searchParams.get("statut");
+        let q = "SELECT d.*,t.nom as typology_nom,u.nom as initiateur_nom FROM aktivco_demandes d LEFT JOIN aktivco_typologies t ON t.id=d.typology_id LEFT JOIN aktivco_utilisateurs u ON u.id=d.initiateur_id";
+        const params = [];
+        if (statut) { q += " WHERE d.statut=?"; params.push(statut); }
+        q += " ORDER BY d.created_at DESC";
+        const rows = await env.DB.prepare(q).bind(...params).all();
+        return json({ ok: true, demandes: rows.results });
+      }
+
+      if (/^\/api\/aktivco\/demandes\/\d+$/.test(path) && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const did = path.split("/").pop();
+        const d = await env.DB.prepare(
+          "SELECT d.*,t.nom as typology_nom FROM aktivco_demandes d LEFT JOIN aktivco_typologies t ON t.id=d.typology_id WHERE d.id=?"
+        ).bind(did).first();
+        if (!d) return err("Demande introuvable.", 404);
+        const items = await env.DB.prepare(
+          "SELECT di.*,a.libelle,a.unite FROM aktivco_demande_items di JOIN aktivco_articles a ON a.id=di.article_id WHERE di.demande_id=? ORDER BY di.id"
+        ).bind(did).all();
+        return json({ ok: true, demande: d, items: items.results });
+      }
+
+      if (path === "/api/aktivco/demandes" && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const body = await request.json();
+        const {lot, site_nom, projet_code, typology_id, items} = body;
+        const r = await env.DB.prepare(
+          "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,statut,initiateur_id) VALUES (?,?,?,?,'en_attente_n1',?) RETURNING id"
+        ).bind(lot, site_nom, projet_code||null, typology_id||null, sess.id).first();
+        const did = r.id;
+        // Insert items
+        const stmts = items.map(it =>
+          env.DB.prepare("INSERT INTO aktivco_demande_items (demande_id,article_id,libelle_override,quantite,unite) VALUES (?,?,?,?,?)").bind(did, it.article_id, it.libelle||null, it.quantite, it.unite||null)
+        );
+        if (stmts.length) await env.DB.batch(stmts);
+        await env.DB.prepare("UPDATE aktivco_demandes SET date_soumission=datetime('now') WHERE id=?").bind(did).run();
+        return json({ ok: true, id: did });
+      }
+
+      if (/^\/api\/aktivco\/demandes\/\d+\/valider$/.test(path) && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const did = path.split("/")[4];
+        const {action, commentaire} = await request.json(); // action: "approuver"|"rejeter"
+        const d = await env.DB.prepare("SELECT * FROM aktivco_demandes WHERE id=?").bind(did).first();
+        if (!d) return err("Demande introuvable.", 404);
+
+        if (d.statut === "en_attente_n1" && sess.role === "validateur_n1") {
+          if (action === "rejeter") {
+            await env.DB.prepare("UPDATE aktivco_demandes SET statut='rejete',validateur_n1_id=?,commentaire_n1=?,date_validation_n1=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+          } else {
+            await env.DB.prepare("UPDATE aktivco_demandes SET statut='en_attente_final',validateur_n1_id=?,commentaire_n1=?,date_validation_n1=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+          }
+          return json({ ok: true });
+        }
+        if (d.statut === "en_attente_final" && sess.role === "validateur_final") {
+          if (action === "rejeter") {
+            await env.DB.prepare("UPDATE aktivco_demandes SET statut='rejete',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+          } else {
+            await env.DB.prepare("UPDATE aktivco_demandes SET statut='approuve',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+          }
+          return json({ ok: true });
+        }
+        return err("Action non autorisée.", 403);
+      }
+
+      if (/^\/api\/aktivco\/demandes\/\d+\/executer$/.test(path) && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "gestionnaire") return err("Accès refusé.", 403);
+        const did = path.split("/")[4];
+        const d = await env.DB.prepare("SELECT * FROM aktivco_demandes WHERE id=? AND statut='approuve'").bind(did).first();
+        if (!d) return err("Demande introuvable ou non approuvée.", 404);
+        await env.DB.prepare("UPDATE aktivco_demandes SET statut='execute',gestionnaire_id=?,date_execution=datetime('now') WHERE id=?").bind(sess.id,did).run();
+        return json({ ok: true });
+      }
+
+      if (path === "/api/aktivco/me" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        return json({ ok: true, user: sess });
+      }
+
       return err("Route introuvable.", 404);
 
     } catch(e) {

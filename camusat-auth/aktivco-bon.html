@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bon de Sortie — AKTIVCO</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#fff;color:#111;padding:20px;max-width:860px;margin:0 auto}
+@media print{
+  body{padding:0;max-width:100%}
+  .no-print{display:none!important}
+  table{page-break-inside:avoid}
+}
+/* Top bar */
+.topbar-print{background:#f6ad55;color:#0f1117;display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-radius:4px;margin-bottom:20px}
+.topbar-print h1{font-size:1.1rem;font-weight:700;letter-spacing:1px}
+.topbar-print .sub{font-size:.8rem;opacity:.8}
+/* Header du bon */
+.bon-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;border-bottom:2px solid #f6ad55;padding-bottom:14px}
+.bon-title h2{font-size:1.3rem;font-weight:700;color:#0f1117}
+.bon-title p{font-size:.8rem;color:#555;margin-top:4px}
+.bon-num{text-align:right}
+.bon-num .num{font-size:1.6rem;font-weight:700;color:#f6ad55}
+.bon-num .label{font-size:.75rem;color:#888}
+/* Info grid */
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 32px;margin-bottom:20px;background:#f8f9fa;padding:14px;border-radius:6px;border:1px solid #e2e8f0}
+.info-row{display:flex;flex-direction:column}
+.info-row .lbl{font-size:.72rem;color:#888;text-transform:uppercase;letter-spacing:.4px}
+.info-row .val{font-size:.9rem;font-weight:600;color:#111;margin-top:1px}
+/* Lot badge */
+.lot-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.8rem;font-weight:700}
+.lot-OG{background:#d1fae5;color:#065f46}
+.lot-R{background:#fef3c7;color:#92400e}
+.lot-EE{background:#dbeafe;color:#1e40af}
+.lot-U{background:#ede9fe;color:#5b21b6}
+.lot-S{background:#f3f4f6;color:#374151}
+/* Table matériels */
+.section-title{font-size:.9rem;font-weight:700;color:#0f1117;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;padding-left:4px;border-left:3px solid #f6ad55;padding-left:8px}
+table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:.85rem}
+thead th{background:#0f1117;color:#fff;padding:9px 12px;text-align:left;font-weight:600}
+tbody td{padding:8px 12px;border-bottom:1px solid #e2e8f0;vertical-align:middle}
+tbody tr:nth-child(even) td{background:#f9fafb}
+.id-cell{color:#888;font-size:.78rem;font-family:monospace}
+.qte-cell{font-weight:700;font-size:1rem;color:#0f1117}
+.total-row td{background:#f6ad55!important;color:#0f1117;font-weight:700}
+/* Signatures */
+.signatures{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:28px}
+.sig-box{border:1px solid #e2e8f0;border-radius:6px;padding:14px}
+.sig-box .role{font-size:.72rem;text-transform:uppercase;color:#888;margin-bottom:4px;letter-spacing:.4px}
+.sig-box .name{font-size:.88rem;font-weight:600;color:#111;margin-bottom:36px}
+.sig-box .line{border-top:1px solid #ccc;padding-top:4px;font-size:.72rem;color:#888}
+/* Footer */
+.bon-footer{margin-top:28px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:.72rem;color:#888;display:flex;justify-content:space-between}
+/* Print button */
+.btn-print{padding:10px 24px;background:#f6ad55;color:#0f1117;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-size:.9rem;margin-bottom:16px}
+.btn-print:hover{opacity:.85}
+.btn-back{padding:10px 20px;background:#e2e8f0;color:#111;border:none;border-radius:8px;cursor:pointer;font-size:.88rem;margin-right:8px}
+.loading{text-align:center;padding:60px;color:#888}
+</style>
+</head>
+<body>
+
+<div class="no-print" style="margin-bottom:12px">
+  <button class="btn-back" onclick="history.back()">← Retour</button>
+  <button class="btn-print" onclick="window.print()">🖨 Imprimer / PDF</button>
+</div>
+
+<div id="content"><div class="loading">Chargement...</div></div>
+
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
+const token = params.get("token")||localStorage.getItem("aktivco_token")||"";
+const LOT_LABELS = {OG:"OG — Nouveau Déploiement",R:"Recapex",EE:"Energy Efficiency",U:"Upgrade",S:"Spare"};
+
+async function load(){
+  if (!id||!token){document.getElementById("content").innerHTML='<p style="color:red;padding:20px">Paramètres manquants.</p>';return;}
+  const r = await fetch(`${API}/api/aktivco/demandes/${id}`,{headers:{"Authorization":"Bearer "+token}});
+  const d = await r.json();
+  if(!d.ok){document.getElementById("content").innerHTML=`<p style="color:red;padding:20px">${d.error}</p>`;return;}
+  render(d.demande, d.items);
+}
+
+function render(dem, items){
+  const dateExec = dem.date_execution?.substring(0,16)||dem.date_validation_final?.substring(0,16)||new Date().toISOString().substring(0,16);
+  const totalItems = items.length;
+  document.getElementById("content").innerHTML = `
+    <div class="topbar-print">
+      <div>
+        <h1>AKTIVCO</h1>
+        <div class="sub">Gestion des sorties de matériel — WH Koubri</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:.7rem;opacity:.7">Généré le</div>
+        <div style="font-weight:600">${new Date().toLocaleDateString('fr-FR')}</div>
+      </div>
+    </div>
+
+    <div class="bon-header">
+      <div class="bon-title">
+        <h2>BON DE SORTIE</h2>
+        <p>Sortie de matériel de stock — ${dem.site_nom}</p>
+      </div>
+      <div class="bon-num">
+        <div class="label">N° Demande</div>
+        <div class="num">#${dem.id.toString().padStart(4,'0')}</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-row">
+        <span class="lbl">Lot</span>
+        <span class="val"><span class="lot-badge lot-${dem.lot}">${LOT_LABELS[dem.lot]||dem.lot}</span></span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Site</span>
+        <span class="val">${dem.site_nom}</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Projet</span>
+        <span class="val">${dem.projet_code||'—'}</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Typologie</span>
+        <span class="val">${dem.typology_nom||'—'}</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Date d'exécution</span>
+        <span class="val">${dateExec.replace('T',' ')}</span>
+      </div>
+      <div class="info-row">
+        <span class="lbl">Statut</span>
+        <span class="val" style="color:#065f46">✅ Exécuté</span>
+      </div>
+    </div>
+
+    <div class="section-title">Matériels sortis (${totalItems} ligne${totalItems>1?'s':''})</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:120px">Code Article</th>
+          <th>Désignation</th>
+          <th style="width:80px;text-align:center">Qté</th>
+          <th style="width:80px;text-align:center">Unité</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items.map((it,i) => `
+          <tr>
+            <td class="id-cell">${it.article_id}</td>
+            <td>${it.libelle_override||it.libelle}</td>
+            <td class="qte-cell" style="text-align:center">${it.quantite}</td>
+            <td style="text-align:center;color:#666">${it.unite||''}</td>
+          </tr>
+        `).join("")}
+        <tr class="total-row">
+          <td colspan="2" style="text-align:right">Total lignes</td>
+          <td style="text-align:center">${totalItems}</td>
+          <td></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="signatures">
+      <div class="sig-box">
+        <div class="role">Initiateur</div>
+        <div class="name">${dem.initiateur_nom||'—'}</div>
+        <div class="line">Signature</div>
+      </div>
+      <div class="sig-box">
+        <div class="role">Validateur Final</div>
+        <div class="name">&nbsp;</div>
+        <div class="line">Signature</div>
+      </div>
+      <div class="sig-box">
+        <div class="role">Gestionnaire Stock</div>
+        <div class="name">I. Coulibaly</div>
+        <div class="line">Signature</div>
+      </div>
+    </div>
+
+    <div class="bon-footer">
+      <span>AKTIVCO — WH Koubri — Bon de sortie #${dem.id.toString().padStart(4,'0')}</span>
+      <span>Imprimé le ${new Date().toLocaleDateString('fr-FR')} à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>
+    </div>
+  `;
+  document.title = `Bon de sortie #${dem.id.toString().padStart(4,'0')} — ${dem.site_nom}`;
+}
+
+load();
+</script>
+</body>
+</html>

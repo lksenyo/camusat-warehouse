@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Administration</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
+.topbar{background:#1a1f2e;border-bottom:1px solid #2d3748;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+.topbar h1{font-size:1.1rem;font-weight:600}.akt{color:#f6ad55}
+.topbar-right{display:flex;gap:16px;align-items:center}
+.topbar-right a{color:#a0aec0;text-decoration:none;font-size:.85rem}
+.topbar-right a:hover{color:#f6ad55}
+.main{max-width:1100px;margin:32px auto;padding:0 16px}
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:10px;padding:16px}
+.stat-card .label{font-size:.75rem;color:#718096;text-transform:uppercase;letter-spacing:.4px}
+.stat-card .value{font-size:1.8rem;font-weight:700;color:#f6ad55;margin-top:4px}
+/* Section */
+.section{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:24px;margin-bottom:24px}
+.section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.section-header h2{font-size:1rem;font-weight:600;color:#fff}
+.btn-add{padding:8px 18px;background:#f6ad55;color:#0f1117;border:none;border-radius:7px;font-weight:700;font-size:.85rem;cursor:pointer}
+.btn-add:hover{opacity:.85}
+/* Table */
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+thead th{color:#a0aec0;font-weight:500;padding:8px 12px;text-align:left;border-bottom:1px solid #2d3748;white-space:nowrap}
+tbody td{padding:9px 12px;border-bottom:1px solid #1e2535;vertical-align:middle}
+tbody tr:hover td{background:#1e2535}
+.role-badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:.72rem;font-weight:600}
+.role-admin{background:#2d1515;color:#fc8181}
+.role-initiateur{background:#1a4731;color:#68d391}
+.role-validateur_n1{background:#1a2d4f;color:#63b3ed}
+.role-validateur_final{background:#2d2b1a;color:#f6e05e}
+.role-gestionnaire{background:#2d1a4f;color:#b794f4}
+.btn-edit{background:none;border:1px solid #4a5568;color:#a0aec0;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.78rem}
+.btn-edit:hover{border-color:#f6ad55;color:#f6ad55}
+.btn-reset{background:none;border:1px solid #744210;color:#ed8936;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:.78rem}
+.btn-reset:hover{background:#744210;color:#fff}
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100}
+.overlay.show{display:flex}
+.modal{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:28px;width:450px;max-width:95vw}
+.modal h3{font-size:1rem;font-weight:600;margin-bottom:20px}
+.modal label{display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px}
+.modal input,.modal select{width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.9rem;margin-bottom:14px;outline:none}
+.modal input:focus,.modal select:focus{border-color:#f6ad55}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:4px}
+.btn-cancel{padding:9px 18px;background:#2d3748;border:none;border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:.88rem}
+.btn-save{padding:9px 20px;background:#f6ad55;border:none;border-radius:7px;color:#0f1117;font-weight:700;cursor:pointer;font-size:.88rem}
+.msg{padding:9px 14px;border-radius:7px;font-size:.82rem;margin-bottom:14px;display:none}
+.msg.ok{background:#1a4731;color:#68d391;display:block}
+.msg.err{background:#2d1515;color:#fc8181;display:block}
+.empty{text-align:center;padding:20px;color:#4a5568;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1><span class="akt">AKTIVCO</span> — Administration</h1>
+  <div class="topbar-right">
+    <a href="/aktivco-demandes.html">Tableau de bord</a>
+    <a href="/aktivco-login.html" onclick="logout();return false;">Déconnexion</a>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card"><div class="label">Total demandes</div><div class="value" id="stat-total">—</div></div>
+    <div class="stat-card"><div class="label">En cours</div><div class="value" id="stat-encours">—</div></div>
+    <div class="stat-card"><div class="label">Approuvées</div><div class="value" id="stat-ok">—</div></div>
+    <div class="stat-card"><div class="label">Utilisateurs actifs</div><div class="value" id="stat-users">—</div></div>
+  </div>
+
+  <!-- Utilisateurs -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Utilisateurs AKTIVCO</h2>
+      <button class="btn-add" onclick="openModal()">+ Ajouter</button>
+    </div>
+    <div id="msg-global" class="msg"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Email</th>
+          <th>Login</th>
+          <th>Rôle</th>
+          <th>Statut</th>
+          <th>Première cnx</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="users-tbody">
+        <tr><td colspan="7" class="empty">Chargement...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- Modal utilisateur -->
+<div class="overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <h3 id="modal-title">Ajouter un utilisateur</h3>
+    <div id="modal-msg" class="msg"></div>
+    <input type="hidden" id="edit-id">
+    <label>Nom complet</label>
+    <input id="edit-nom" type="text" placeholder="Prénom Nom">
+    <label>Email</label>
+    <input id="edit-email" type="email" placeholder="user@aktivco.bf">
+    <label>Rôle</label>
+    <select id="edit-role">
+      <option value="initiateur">Initiateur</option>
+      <option value="validateur_n1">Validateur N1</option>
+      <option value="validateur_final">Validateur Final</option>
+      <option value="gestionnaire">Gestionnaire</option>
+      <option value="admin">Admin</option>
+    </select>
+    <label>Statut</label>
+    <select id="edit-actif">
+      <option value="1">Actif</option>
+      <option value="0">Inactif</option>
+    </select>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Annuler</button>
+      <button class="btn-save" onclick="saveUser()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+let TOKEN = localStorage.getItem("aktivco_token")||"";
+let USER = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
+if(!TOKEN||USER.role!=="admin") window.location="/aktivco-login.html";
+function logout(){ localStorage.clear(); window.location="/aktivco-login.html"; }
+function auth(){ return {"Content-Type":"application/json","Authorization":"Bearer "+TOKEN}; }
+
+const ROLE_LABELS = {
+  admin:"Admin",initiateur:"Initiateur",validateur_n1:"Validateur N1",
+  validateur_final:"Validateur Final",gestionnaire:"Gestionnaire"
+};
+
+async function init(){
+  await Promise.all([loadStats(), loadUsers()]);
+}
+
+async function loadStats(){
+  try{
+    const r=await fetch(`${API}/api/aktivco/demandes`,{headers:auth()});
+    const d=await r.json();
+    if(!d.ok) return;
+    const all = d.demandes||[];
+    document.getElementById("stat-total").textContent = all.length;
+    document.getElementById("stat-encours").textContent = all.filter(d=>d.statut.startsWith("en_attente")).length;
+    document.getElementById("stat-ok").textContent = all.filter(d=>["approuve","execute"].includes(d.statut)).length;
+  }catch(e){}
+}
+
+async function loadUsers(){
+  try{
+    const r=await fetch(`${API}/api/aktivco/users`,{headers:auth()});
+    const d=await r.json();
+    if(!d.ok){
+      document.getElementById("users-tbody").innerHTML=`<tr><td colspan="7" class="empty">${d.error}</td></tr>`;
+      return;
+    }
+    const users = d.users||[];
+    document.getElementById("stat-users").textContent = users.filter(u=>u.actif).length;
+    if(!users.length){
+      document.getElementById("users-tbody").innerHTML=`<tr><td colspan="7" class="empty">Aucun utilisateur.</td></tr>`;
+      return;
+    }
+    document.getElementById("users-tbody").innerHTML = users.map(u=>`
+      <tr>
+        <td><strong>${u.nom}</strong></td>
+        <td style="color:#718096;font-size:.82rem">${u.email}</td>
+        <td style="font-family:monospace;font-size:.8rem;color:#a0aec0">${u.email.split("@")[0]}</td>
+        <td><span class="role-badge role-${u.role}">${ROLE_LABELS[u.role]||u.role}</span></td>
+        <td>${u.actif?'<span style="color:#68d391">● Actif</span>':'<span style="color:#fc8181">● Inactif</span>'}</td>
+        <td style="font-size:.8rem;color:#718096">${u.premier_connexion?'Oui':'Non'}</td>
+        <td>
+          <button class="btn-edit" onclick='editUser(${JSON.stringify(u)})'>Modifier</button>
+          ${u.premier_connexion?'<button class="btn-reset" onclick="resetPwd('+u.id+')" style="margin-left:4px">Réinit. MDP</button>':''}
+        </td>
+      </tr>
+    `).join("");
+  }catch(e){
+    document.getElementById("users-tbody").innerHTML=`<tr><td colspan="7" class="empty">Erreur de chargement.</td></tr>`;
+  }
+}
+
+function openModal(u=null){
+  document.getElementById("modal-title").textContent = u?"Modifier l'utilisateur":"Ajouter un utilisateur";
+  document.getElementById("edit-id").value = u?u.id:"";
+  document.getElementById("edit-nom").value = u?u.nom:"";
+  document.getElementById("edit-email").value = u?u.email:"";
+  document.getElementById("edit-role").value = u?u.role:"initiateur";
+  document.getElementById("edit-actif").value = u?(u.actif?"1":"0"):"1";
+  document.getElementById("modal-msg").className="msg";
+  document.getElementById("modal-overlay").classList.add("show");
+}
+function editUser(u){ openModal(u); }
+function closeModal(e){
+  if(!e||e.target===document.getElementById("modal-overlay"))
+    document.getElementById("modal-overlay").classList.remove("show");
+}
+
+async function saveUser(){
+  const id = document.getElementById("edit-id").value;
+  const body = {
+    nom: document.getElementById("edit-nom").value.trim(),
+    email: document.getElementById("edit-email").value.trim(),
+    role: document.getElementById("edit-role").value,
+    actif: parseInt(document.getElementById("edit-actif").value)
+  };
+  if(!body.nom||!body.email) return showModalMsg("Nom et email requis.",false);
+  try{
+    let r;
+    if(id){
+      r=await fetch(`${API}/api/aktivco/users/${id}`,{method:"PUT",headers:auth(),body:JSON.stringify(body)});
+    } else {
+      r=await fetch(`${API}/api/aktivco/users`,{method:"POST",headers:auth(),body:JSON.stringify(body)});
+    }
+    const d=await r.json();
+    if(!d.ok) return showModalMsg(d.error||"Erreur",false);
+    closeModal();
+    loadUsers();
+    showGlobalMsg(id?"Utilisateur modifié.":"Utilisateur créé avec MDP initial 'CHANGE_ME'.",true);
+  }catch(e){ showModalMsg("Erreur réseau.",false); }
+}
+
+async function resetPwd(id){
+  if(!confirm("Réinitialiser le mot de passe à CHANGE_ME ?")) return;
+  try{
+    const r=await fetch(`${API}/api/aktivco/users/${id}`,{
+      method:"PUT",headers:auth(),
+      body:JSON.stringify({reset_password:true})
+    });
+    const d=await r.json();
+    if(!d.ok) return showGlobalMsg(d.error||"Erreur",false);
+    showGlobalMsg("Mot de passe réinitialisé à CHANGE_ME.",true);
+    loadUsers();
+  }catch(e){ showGlobalMsg("Erreur réseau.",false); }
+}
+
+function showModalMsg(txt,ok){
+  const el=document.getElementById("modal-msg");
+  el.textContent=txt; el.className="msg "+(ok?"ok":"err");
+}
+function showGlobalMsg(txt,ok){
+  const el=document.getElementById("msg-global");
+  el.textContent=txt; el.className="msg "+(ok?"ok":"err");
+  setTimeout(()=>el.className="msg",4000);
+}
+
+init();
+</script>
+</body>
+</html>

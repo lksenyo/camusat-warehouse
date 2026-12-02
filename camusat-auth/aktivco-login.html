@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Connexion</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:40px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.logo{text-align:center;margin-bottom:28px}
+.logo h1{font-size:1.6rem;font-weight:700;color:#fff;letter-spacing:1px}
+.logo span{color:#f6ad55}
+.logo p{font-size:.8rem;color:#718096;margin-top:4px}
+label{display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px}
+input{width:100%;padding:10px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:8px;color:#e2e8f0;font-size:.95rem;margin-bottom:16px;outline:none;transition:border .2s}
+input:focus{border-color:#f6ad55}
+button{width:100%;padding:11px;background:#f6ad55;color:#0f1117;font-weight:700;font-size:.95rem;border:none;border-radius:8px;cursor:pointer;transition:opacity .2s}
+button:hover{opacity:.85}
+.err{color:#fc8181;font-size:.82rem;margin-top:8px;text-align:center;display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <h1>AKT<span>IK</span>CO</h1>
+    <p>Gestion des sorties de matériel</p>
+  </div>
+  <label>Email</label>
+  <input id="email" type="email" placeholder="votre@email.com" autocomplete="username">
+  <label>Mot de passe</label>
+  <input id="pwd" type="password" placeholder="••••••••" autocomplete="current-password">
+  <button onclick="login()">Se connecter</button>
+  <div class="err" id="err"></div>
+</div>
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+document.getElementById("pwd").addEventListener("keydown",e=>{ if(e.key==="Enter") login(); });
+async function login(){
+  const email=document.getElementById("email").value.trim();
+  const pwd=document.getElementById("pwd").value;
+  const errEl=document.getElementById("err");
+  errEl.style.display="none";
+  try{
+    const r=await fetch(`${API}/api/aktivco/login`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,mot_de_passe:pwd})});
+    const d=await r.json();
+    if(!d.ok){errEl.textContent=d.error||"Erreur";errEl.style.display="block";return;}
+    localStorage.setItem("aktivco_token",d.token);
+    localStorage.setItem("aktivco_user",JSON.stringify(d.user));
+    if(d.user.premier_connexion){window.location="/aktivco-change-pwd.html";return;}
+    // Redirect selon rôle
+    const role=d.user.role;
+    if(role==="admin") window.location="/aktivco-admin.html";
+    else if(role==="initiateur") window.location="/aktivco-sortie.html";
+    else window.location="/aktivco-demandes.html";
+  }catch(e){errEl.textContent="Erreur de connexion";errEl.style.display="block";}
+}
+// Déjà connecté ?
+const tok=localStorage.getItem("aktivco_token");
+const usr=localStorage.getItem("aktivco_user");
+if(tok&&usr){
+  const u=JSON.parse(usr);
+  if(u.premier_connexion) window.location="/aktivco-change-pwd.html";
+  else if(u.role==="admin") window.location="/aktivco-admin.html";
+  else if(u.role==="initiateur") window.location="/aktivco-sortie.html";
+  else window.location="/aktivco-demandes.html";
+}
+</script>
+</body>
+</html>

@@ -165,6 +165,10 @@ function getRedirect(role) {
 }
 
 function select(societe) {
+  if (societe === 'aktivco') {
+    window.location.href = 'aktivco-login.html';
+    return;
+  }
   localStorage.setItem('camusat_societe', societe);
   const userStr = localStorage.getItem('camusat_user');
   const u = userStr ? JSON.parse(userStr) : {};

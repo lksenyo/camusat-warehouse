@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Changer le mot de passe</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:40px;width:400px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.logo{text-align:center;margin-bottom:28px}
+.logo h1{font-size:1.4rem;font-weight:700;color:#fff}
+.logo span{color:#f6ad55}
+.logo p{font-size:.82rem;color:#718096;margin-top:6px}
+.notice{background:#1a2d4f;border:1px solid #2b4a7a;border-radius:8px;padding:12px 16px;font-size:.82rem;color:#90cdf4;margin-bottom:20px}
+label{display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px}
+input{width:100%;padding:10px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:8px;color:#e2e8f0;font-size:.95rem;margin-bottom:16px;outline:none;transition:border .2s}
+input:focus{border-color:#f6ad55}
+button{width:100%;padding:11px;background:#f6ad55;color:#0f1117;font-weight:700;font-size:.95rem;border:none;border-radius:8px;cursor:pointer;transition:opacity .2s}
+button:hover{opacity:.85}
+.hint{font-size:.75rem;color:#718096;margin-top:-12px;margin-bottom:16px}
+.msg{padding:10px 14px;border-radius:8px;font-size:.82rem;margin-top:12px;text-align:center;display:none}
+.msg.ok{background:#1a4731;color:#68d391;display:block}
+.msg.err{background:#2d1515;color:#fc8181;display:block}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <h1>AKT<span>IK</span>CO</h1>
+    <p>Changement de mot de passe obligatoire</p>
+  </div>
+  <div class="notice">🔒 Première connexion détectée. Veuillez définir un nouveau mot de passe sécurisé avant de continuer.</div>
+  <label>Nouveau mot de passe</label>
+  <input id="pwd1" type="password" placeholder="Minimum 8 caractères">
+  <div class="hint">Au moins 8 caractères.</div>
+  <label>Confirmer le mot de passe</label>
+  <input id="pwd2" type="password" placeholder="Répétez le mot de passe">
+  <button onclick="change()">Enregistrer</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+const TOKEN = localStorage.getItem("aktivco_token");
+if (!TOKEN) window.location="/aktivco-login.html";
+document.getElementById("pwd2").addEventListener("keydown",e=>{ if(e.key==="Enter") change(); });
+async function change(){
+  const p1=document.getElementById("pwd1").value;
+  const p2=document.getElementById("pwd2").value;
+  const msg=document.getElementById("msg");
+  msg.className="msg"; msg.style.display="none";
+  if(p1.length<8) return showMsg("Le mot de passe doit comporter au moins 8 caractères.",false);
+  if(p1!==p2) return showMsg("Les mots de passe ne correspondent pas.",false);
+  try{
+    const r=await fetch(`${API}/api/aktivco/change-password`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+TOKEN},
+      body:JSON.stringify({nouveau_mot_de_passe:p1})
+    });
+    const d=await r.json();
+    if(!d.ok) return showMsg(d.error||"Erreur",false);
+    // Mettre à jour le user en mémoire
+    const usr=JSON.parse(localStorage.getItem("aktivco_user")||"{}");
+    usr.premier_connexion=0;
+    localStorage.setItem("aktivco_user",JSON.stringify(usr));
+    showMsg("✅ Mot de passe modifié ! Redirection...",true);
+    setTimeout(()=>{
+      const role=usr.role;
+      if(role==="admin") window.location="/aktivco-admin.html";
+      else if(role==="initiateur") window.location="/aktivco-sortie.html";
+      else window.location="/aktivco-demandes.html";
+    },1500);
+  }catch(e){ showMsg("Erreur réseau.",false); }
+}
+function showMsg(txt,ok){
+  const el=document.getElementById("msg");
+  el.textContent=txt; el.className="msg "+(ok?"ok":"err");
+}
+</script>
+</body>
+</html>
