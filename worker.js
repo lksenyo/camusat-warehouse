@@ -1281,10 +1281,18 @@ export default {
       if (path === "/api/aktivco/change-password" && method === "POST") {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);
-        const {ancien, nouveau} = await request.json();
+        const body = await request.json();
+        // Accepte {nouveau_mot_de_passe} (première connexion) ou {ancien, nouveau}
+        const nouveau = body.nouveau_mot_de_passe || body.nouveau;
+        const ancien = body.ancien;
+        if (!nouveau || nouveau.length < 8) return err("Le nouveau mot de passe doit comporter au moins 8 caractères.", 400);
         const u = await env.DB.prepare("SELECT * FROM aktivco_utilisateurs WHERE id=?").bind(sess.id).first();
-        const ha = await hashPassword(ancien);
-        if (u.mot_de_passe !== ha && u.mot_de_passe !== "CHANGE_ME") return err("Ancien mot de passe incorrect.", 400);
+        // Si pas première connexion, vérifier l'ancien mot de passe
+        if (u.mot_de_passe !== "CHANGE_ME") {
+          if (!ancien) return err("Ancien mot de passe requis.", 400);
+          const ha = await hashPassword(ancien);
+          if (u.mot_de_passe !== ha) return err("Ancien mot de passe incorrect.", 400);
+        }
         const hn = await hashPassword(nouveau);
         await env.DB.prepare("UPDATE aktivco_utilisateurs SET mot_de_passe=?,premier_connexion=0 WHERE id=?").bind(hn, sess.id).run();
         return json({ ok: true });
