@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Catalogue Matériels</title>
+<style>
+:root{
+  --bg:#0d1117;--surface:#161b27;--surface2:#0d1117;
+  --border:#2a3144;--border-lt:#1d2538;
+  --text:#e2e8f0;--muted:#64748b;
+  --accent:#f59e0b;--accent-h:#d97706;--accent-dim:rgba(245,158,11,.12);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --r:10px;--rs:7px;
+}
+[data-theme="light"]{
+  --bg:#f1f5f9;--surface:#ffffff;--surface2:#f8fafc;
+  --border:#e2e8f0;--border-lt:#f1f5f9;
+  --text:#0f172a;--muted:#64748b;
+  --accent:#d97706;--accent-h:#b45309;--accent-dim:rgba(217,119,6,.09);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh;transition:background .2s,color .2s}
+/* Topbar */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);height:54px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow-sm);position:sticky;top:0;z-index:10}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.logo-img{height:28px;border-radius:6px}
+.page-label{font-size:.82rem;font-weight:500;color:var(--muted);border-left:1px solid var(--border);padding-left:12px}
+.topbar-right{display:flex;align-items:center;gap:4px}
+.nav-link{color:var(--muted);text-decoration:none;font-size:.82rem;font-weight:500;padding:5px 10px;border-radius:var(--rs);transition:all .15s}
+.nav-link:hover{background:var(--border-lt);color:var(--text)}
+.theme-btn{width:32px;height:32px;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:all .15s;margin-left:4px}
+.theme-btn:hover{border-color:var(--accent);background:var(--accent-dim)}
+/* Main */
+.main{max-width:1100px;margin:0 auto;padding:24px 20px}
+/* Controls */
+.controls{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.lot-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.lot-tab{
+  padding:6px 14px;border-radius:20px;border:1px solid var(--border);
+  background:var(--surface);cursor:pointer;font-size:.8rem;font-weight:500;
+  color:var(--muted);transition:all .15s;white-space:nowrap;
+}
+.lot-tab:hover{border-color:var(--accent);color:var(--accent)}
+.lot-tab.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.search-wrap{margin-left:auto;position:relative}
+.search-wrap svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none;opacity:.4}
+.search-inp{
+  padding:7px 10px 7px 30px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-size:.83rem;outline:none;
+  width:220px;transition:border .15s;font-family:inherit;
+}
+.search-inp:focus{border-color:var(--accent)}
+.search-inp::placeholder{color:var(--muted)}
+/* Stats row */
+.stats{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;min-width:130px}
+.stat-card .s-label{font-size:.72rem;color:var(--muted);font-weight:500}
+.stat-card .s-val{font-size:1.5rem;font-weight:700;color:var(--accent)}
+/* Lot badge */
+.lot-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:12px;font-size:.7rem;font-weight:600;white-space:nowrap}
+.badge-OG{background:#065f46;color:#6ee7b7}
+.badge-R{background:#78350f;color:#fcd34d}
+.badge-EE{background:#1e3a5f;color:#93c5fd}
+.badge-U{background:#4c1d95;color:#c4b5fd}
+.badge-S{background:#1f2937;color:#9ca3af}
+[data-theme="light"] .badge-OG{background:#d1fae5;color:#065f46}
+[data-theme="light"] .badge-R{background:#fef3c7;color:#78350f}
+[data-theme="light"] .badge-EE{background:#dbeafe;color:#1e40af}
+[data-theme="light"] .badge-U{background:#ede9fe;color:#4c1d95}
+[data-theme="light"] .badge-S{background:#f3f4f6;color:#374151}
+/* Table */
+.table-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow-sm)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{background:var(--surface2);color:var(--muted);font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:9px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody td{padding:9px 14px;border-bottom:1px solid var(--border-lt);font-size:.84rem;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--surface2)}
+.td-ref{font-family:monospace;font-size:.72rem;color:var(--muted)}
+.td-name{font-weight:500;max-width:300px}
+.td-fam{font-size:.8rem;color:var(--muted)}
+.td-unit{font-size:.8rem;color:var(--muted)}
+/* Family header rows */
+.fam-header td{background:var(--surface2);font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;padding:6px 14px;border-bottom:1px solid var(--border)}
+/* Empty / loading */
+.table-empty{text-align:center;padding:36px;color:var(--muted);font-size:.85rem}
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Lots column dots */
+.lot-pills{display:flex;flex-wrap:wrap;gap:4px}
+.lot-pill{padding:2px 7px;border-radius:10px;font-size:.66rem;font-weight:600}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <img src="/img/logo-aktivco.png" alt="AKTIVCO" class="logo-img">
+    <span class="page-label">Catalogue Matériels</span>
+  </div>
+  <div class="topbar-right">
+    <a href="/aktivco-sortie.html" class="nav-link">+ Nouvelle demande</a>
+    <a href="/aktivco-demandes.html" class="nav-link">Mes demandes</a>
+    <a href="#" class="nav-link" onclick="logout();return false;">Déconnexion</a>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Stats -->
+  <div class="stats" id="stats">
+    <div class="stat-card"><div class="s-label">Total articles</div><div class="s-val" id="s-total">—</div></div>
+    <div class="stat-card"><div class="s-label">Familles</div><div class="s-val" id="s-families">—</div></div>
+    <div class="stat-card"><div class="s-label">Lot affiché</div><div class="s-val" id="s-lot">Tous</div></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="lot-tabs">
+      <button class="lot-tab active" data-lot="" onclick="setLot(this,'')">Tous</button>
+      <button class="lot-tab" data-lot="OG" onclick="setLot(this,'OG')">OG</button>
+      <button class="lot-tab" data-lot="R"  onclick="setLot(this,'R')">Recapex</button>
+      <button class="lot-tab" data-lot="EE" onclick="setLot(this,'EE')">Energy Efficiency</button>
+      <button class="lot-tab" data-lot="U"  onclick="setLot(this,'U')">Upgrade</button>
+      <button class="lot-tab" data-lot="S"  onclick="setLot(this,'S')">Spare</button>
+    </div>
+    <div class="search-wrap">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input class="search-inp" id="search-inp" type="text" placeholder="Rechercher…" oninput="onSearch()">
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:140px">Référence</th>
+            <th>Désignation</th>
+            <th>Famille</th>
+            <th>Sous-famille</th>
+            <th style="width:70px">Unité</th>
+            <th>Lots</th>
+          </tr>
+        </thead>
+        <tbody id="articles-tbody">
+          <tr><td colspan="6" class="table-empty"><span class="spinner"></span>Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const API   = "https://camusat-api.mhamed-skhiri.workers.dev";
+const TOKEN = localStorage.getItem("aktivco_token") || "";
+if (!TOKEN) window.location = "/aktivco-login.html";
+
+// Theme
+(function(){
+  const t = localStorage.getItem("aktivco_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("theme-btn").textContent = t==="dark" ? "🌙" : "☀️";
+})();
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
+  localStorage.setItem("aktivco_theme", next);
+}
+function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"; }
+function auth(){ return {"Authorization":"Bearer "+TOKEN}; }
+
+let allArticles = [];  // {id, code_escm, libelle, article, sous_article, unite, lots:[]}
+let currentLot  = "";
+let searchQuery = "";
+
+const LOT_LABELS = {OG:"OG",R:"R",EE:"EE",U:"U",S:"S"};
+const LOTS = ["OG","R","EE","U","S"];
+
+async function init(){
+  try{
+    // Load all lots in parallel
+    const results = await Promise.all(
+      LOTS.map(l => fetch(`${API}/api/aktivco/articles?lot=${l}`, {headers:auth()}).then(r=>r.json()).catch(()=>({articles:[]})))
+    );
+    // Merge: build a map of article_id -> article with lots array
+    const map = {};
+    LOTS.forEach((l, i)=>{
+      (results[i].articles||[]).forEach(a=>{
+        if (!map[a.id]) map[a.id] = {...a, lots:[]};
+        map[a.id].lots.push(l);
+      });
+    });
+    allArticles = Object.values(map);
+  } catch(e){
+    document.getElementById("articles-tbody").innerHTML = `<tr><td colspan="6" class="table-empty">Erreur de chargement.</td></tr>`;
+    return;
+  }
+  renderTable();
+}
+
+function setLot(btn, lot){
+  document.querySelectorAll(".lot-tab").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  currentLot = lot;
+  document.getElementById("s-lot").textContent = lot || "Tous";
+  renderTable();
+}
+
+function onSearch(){
+  searchQuery = document.getElementById("search-inp").value.toLowerCase().trim();
+  renderTable();
+}
+
+function renderTable(){
+  let articles = allArticles;
+  if (currentLot) articles = articles.filter(a=>a.lots.includes(currentLot));
+  if (searchQuery) articles = articles.filter(a=>
+    (a.id||"").toLowerCase().includes(searchQuery) ||
+    (a.libelle||"").toLowerCase().includes(searchQuery) ||
+    (a.article||"").toLowerCase().includes(searchQuery) ||
+    (a.sous_article||"").toLowerCase().includes(searchQuery) ||
+    (a.code_escm||"").toLowerCase().includes(searchQuery)
+  );
+
+  // Update stats
+  const families = new Set(articles.map(a=>a.article||"Autres"));
+  document.getElementById("s-total").textContent = articles.length;
+  document.getElementById("s-families").textContent = families.size;
+
+  if (!articles.length){
+    document.getElementById("articles-tbody").innerHTML = `<tr><td colspan="6" class="table-empty">Aucun article trouvé.</td></tr>`;
+    return;
+  }
+
+  // Group by family
+  const grouped = {};
+  articles.forEach(a=>{
+    const fam = a.article || "Autres";
+    if (!grouped[fam]) grouped[fam] = [];
+    grouped[fam].push(a);
+  });
+
+  let html = "";
+  Object.entries(grouped).sort(([a],[b])=>a.localeCompare(b)).forEach(([fam, arts])=>{
+    html += `<tr class="fam-header"><td colspan="6">${fam} — ${arts.length} article${arts.length!==1?"s":""}</td></tr>`;
+    arts.forEach(a=>{
+      const lots = a.lots.map(l=>`<span class="lot-pill badge-${l}">${l}</span>`).join("");
+      html += `<tr>
+        <td class="td-ref">${a.id}${a.code_escm?`<br><span style="color:var(--muted);font-size:.65rem">${a.code_escm}</span>`:""}  </td>
+        <td class="td-name">${a.libelle}</td>
+        <td class="td-fam">${a.article||"—"}</td>
+        <td class="td-fam">${a.sous_article||"—"}</td>
+        <td class="td-unit">${a.unite||"—"}</td>
+        <td><div class="lot-pills">${lots}</div></td>
+      </tr>`;
+    });
+  });
+
+  document.getElementById("articles-tbody").innerHTML = html;
+}
+
+init();
+</script>
+</body>
+</html>

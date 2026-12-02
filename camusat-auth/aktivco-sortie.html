@@ -1,293 +1,674 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AKTIVCO — Nouvelle Demande de Sortie</title>
 <style>
+/* ═══════════════════════════════════════════
+   DESIGN TOKENS — DARK / LIGHT
+═══════════════════════════════════════════ */
+:root{
+  --bg:#0d1117;--surface:#161b27;--surface2:#0d1117;
+  --border:#2a3144;--border-lt:#1d2538;
+  --text:#e2e8f0;--muted:#64748b;
+  --accent:#f59e0b;--accent-h:#d97706;--accent-dim:rgba(245,158,11,.12);
+  --ok:#34d399;--ok-dim:rgba(52,211,153,.13);--ok-border:rgba(52,211,153,.25);
+  --err:#f87171;--err-dim:rgba(248,113,113,.13);--err-border:rgba(248,113,113,.25);
+  --shadow:0 1px 3px rgba(0,0,0,.35),0 4px 16px rgba(0,0,0,.25);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3);
+  --r:10px;--rs:7px;
+}
+[data-theme="light"]{
+  --bg:#f1f5f9;--surface:#ffffff;--surface2:#f8fafc;
+  --border:#e2e8f0;--border-lt:#f1f5f9;
+  --text:#0f172a;--muted:#64748b;
+  --accent:#d97706;--accent-h:#b45309;--accent-dim:rgba(217,119,6,.09);
+  --ok:#16a34a;--ok-dim:rgba(22,163,74,.09);--ok-border:rgba(22,163,74,.2);
+  --err:#dc2626;--err-dim:rgba(220,38,38,.09);--err-border:rgba(220,38,38,.2);
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.06);
+}
+/* ═══════════════════════════════════════════
+   BASE
+═══════════════════════════════════════════ */
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
-.topbar{background:#1a1f2e;border-bottom:1px solid #2d3748;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
-.topbar h1{font-size:1.1rem;font-weight:600}span.akt{color:#f6ad55}
-.topbar-right{display:flex;gap:12px;align-items:center}
-.topbar-right a{color:#a0aec0;text-decoration:none;font-size:.85rem}
-.topbar-right a:hover{color:#f6ad55}
-.nav-links{display:flex;gap:16px}
-.main{max-width:900px;margin:32px auto;padding:0 16px}
-h2{font-size:1.1rem;margin-bottom:20px;color:#fff}
-.form-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:28px;margin-bottom:24px}
-.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
-.form-row.single{grid-template-columns:1fr}
-label{display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px}
-input,select{width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.9rem;outline:none}
-input:focus,select:focus{border-color:#f6ad55}
-select option{background:#1a1f2e}
-.section-title{font-size:.85rem;font-weight:600;color:#f6ad55;text-transform:uppercase;letter-spacing:.5px;margin:20px 0 12px}
-/* Table matériels */
-.mat-table{width:100%;border-collapse:collapse;font-size:.85rem}
-.mat-table th{background:#0f1117;color:#a0aec0;padding:8px 10px;text-align:left;font-weight:500;border-bottom:1px solid #2d3748}
-.mat-table td{padding:7px 10px;border-bottom:1px solid #1e2535;vertical-align:middle}
-.mat-table tr:hover td{background:#1e2535}
-.mat-table input{padding:5px 8px;font-size:.82rem;width:70px}
-.btn-del{background:none;border:none;color:#fc8181;cursor:pointer;font-size:1rem;padding:0 4px}
-.btn-del:hover{color:#feb2b2}
-/* Article search */
-.search-bar{display:flex;gap:8px;margin-bottom:12px}
-.search-bar input{flex:1}
-.search-bar button{padding:8px 16px;background:#2d3748;border:none;border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:.85rem;white-space:nowrap}
-.search-bar button:hover{background:#374151}
-.search-results{background:#0f1117;border:1px solid #2d3748;border-radius:7px;max-height:200px;overflow-y:auto;display:none}
-.search-result-item{padding:8px 12px;cursor:pointer;font-size:.85rem;border-bottom:1px solid #1e2535}
-.search-result-item:hover{background:#1a1f2e;color:#f6ad55}
-/* Badges */
-.badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:.72rem;font-weight:600}
-.badge-og{background:#1a4731;color:#68d391}
-.badge-r{background:#2d2b1a;color:#f6e05e}
-.badge-ee{background:#1a2d4f;color:#63b3ed}
-.badge-u{background:#2d1a4f;color:#b794f4}
-.badge-s{background:#2d2d2d;color:#a0aec0}
-/* Buttons */
-.btn-primary{padding:11px 28px;background:#f6ad55;color:#0f1117;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-size:.95rem;transition:opacity .2s}
-.btn-primary:hover{opacity:.85}
-.btn-secondary{padding:11px 20px;background:#2d3748;color:#e2e8f0;border:none;border-radius:8px;cursor:pointer;font-size:.9rem}
-.btn-secondary:hover{background:#374151}
-.btn-add{padding:7px 14px;background:#2d3748;border:1px solid #4a5568;border-radius:7px;color:#e2e8f0;cursor:pointer;font-size:.82rem}
-.btn-add:hover{background:#374151}
-.form-footer{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
-.msg{padding:10px 16px;border-radius:8px;margin-top:12px;font-size:.85rem;display:none}
-.msg.ok{background:#1a4731;color:#68d391;display:block}
-.msg.err{background:#2d1515;color:#fc8181;display:block}
-.empty{color:#4a5568;font-size:.85rem;padding:12px;text-align:center}
-.lot-info{font-size:.8rem;color:#718096;margin-top:4px}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;
+  transition:background .2s,color .2s;
+}
+/* ═══════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════ */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  height:54px;padding:0 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:var(--shadow-sm);
+}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.logo-img{height:28px;border-radius:6px}
+.page-label{
+  font-size:.82rem;font-weight:500;color:var(--muted);
+  border-left:1px solid var(--border);padding-left:12px;
+}
+.topbar-right{display:flex;align-items:center;gap:4px}
+.nav-link{
+  color:var(--muted);text-decoration:none;font-size:.82rem;font-weight:500;
+  padding:5px 10px;border-radius:var(--rs);transition:all .15s;
+}
+.nav-link:hover{background:var(--border-lt);color:var(--text)}
+.theme-btn{
+  width:32px;height:32px;border-radius:var(--rs);
+  border:1px solid var(--border);background:var(--surface2);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:.95rem;transition:all .15s;margin-left:4px;
+}
+.theme-btn:hover{border-color:var(--accent);background:var(--accent-dim)}
+/* ═══════════════════════════════════════════
+   SPLIT LAYOUT
+═══════════════════════════════════════════ */
+.layout{
+  display:grid;grid-template-columns:300px 1fr;
+  height:calc(100vh - 54px);margin-top:54px;
+}
+/* ═══════════════════════════════════════════
+   CATALOG PANEL (left)
+═══════════════════════════════════════════ */
+.catalog-panel{
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.cat-header{
+  padding:14px 16px 12px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.cat-title{
+  font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.replace-banner{
+  display:none;background:var(--accent-dim);border:1px solid var(--accent);
+  border-radius:var(--rs);padding:6px 10px;font-size:.75rem;color:var(--accent);
+  margin-bottom:8px;line-height:1.3;
+}
+.replace-banner.show{display:block}
+.cat-search{
+  width:100%;padding:7px 10px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-size:.83rem;outline:none;
+  transition:border .15s;font-family:inherit;
+}
+.cat-search:focus{border-color:var(--accent)}
+.cat-search::placeholder{color:var(--muted)}
+.cat-body{flex:1;overflow-y:auto;padding:6px 0}
+.cat-body::-webkit-scrollbar{width:3px}
+.cat-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.cat-empty{
+  text-align:center;padding:36px 20px;color:var(--muted);font-size:.82rem;
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.cat-empty svg{opacity:.25}
+/* Family accordion */
+.fam-group{}
+.fam-btn{
+  width:100%;background:none;border:none;padding:7px 16px;
+  display:flex;align-items:center;gap:0;cursor:pointer;
+  color:var(--text);font-size:.8rem;font-weight:600;font-family:inherit;
+  transition:background .1s;
+}
+.fam-btn:hover{background:var(--border-lt)}
+.fam-btn .fam-name{flex:1;text-align:left}
+.fam-count{
+  font-size:.68rem;background:var(--border);color:var(--muted);
+  padding:1px 6px;border-radius:8px;margin-right:6px;
+}
+.fam-arrow{color:var(--muted);font-size:.62rem;transition:transform .2s}
+.fam-btn.open .fam-arrow{transform:rotate(90deg)}
+.fam-list{display:none}
+.fam-list.open{display:block}
+/* Article item */
+.art-item{
+  display:flex;align-items:center;gap:8px;padding:7px 16px 7px 20px;
+  cursor:pointer;transition:background .1s;border-left:2px solid transparent;
+}
+.art-item:hover{background:var(--accent-dim);border-left-color:var(--accent)}
+.art-info{flex:1;min-width:0}
+.art-ref{font-size:.68rem;color:var(--muted);font-family:monospace}
+.art-name{
+  font-size:.78rem;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.art-unit{font-size:.68rem;color:var(--muted)}
+.art-action{
+  width:20px;height:20px;border-radius:4px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--muted);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.7rem;flex-shrink:0;transition:all .12s;
+}
+.art-item:hover .art-action{background:var(--accent);border-color:var(--accent);color:#fff}
+/* ═══════════════════════════════════════════
+   RIGHT PANEL
+═══════════════════════════════════════════ */
+.right-panel{
+  overflow-y:auto;padding:20px 24px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.right-panel::-webkit-scrollbar{width:5px}
+.right-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+/* Card */
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:18px 20px;box-shadow:var(--shadow-sm);
+}
+.card-title{
+  font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.card-title::before{
+  content:'';display:block;width:3px;height:13px;border-radius:2px;background:var(--accent);
+}
+/* Form grid */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fg label{
+  display:block;font-size:.74rem;font-weight:500;color:var(--muted);margin-bottom:4px;
+}
+.fg input,.fg select{
+  width:100%;padding:8px 11px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-size:.86rem;outline:none;font-family:inherit;
+  transition:border .15s,box-shadow .15s;
+}
+.fg input:focus,.fg select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.fg select option{background:var(--surface)}
+.fg input::placeholder{color:var(--muted)}
+.typo-hint{font-size:.72rem;color:var(--muted);margin-top:3px}
+/* BOM table */
+.bom-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.bom-counter{
+  font-size:.72rem;background:var(--border-lt);color:var(--muted);
+  padding:3px 9px;border-radius:8px;font-weight:500;border:1px solid var(--border);
+}
+.table-wrap{border:1px solid var(--border);border-radius:var(--rs);overflow:hidden;margin-bottom:10px}
+table{width:100%;border-collapse:collapse}
+thead th{
+  background:var(--surface2);color:var(--muted);font-size:.7rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px;padding:8px 12px;text-align:left;
+  border-bottom:1px solid var(--border);white-space:nowrap;
+}
+tbody td{padding:8px 12px;border-bottom:1px solid var(--border-lt);font-size:.84rem;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--surface2)}
+.td-ref{font-family:monospace;font-size:.7rem;color:var(--muted)}
+.td-name{font-weight:500}
+.td-unit{color:var(--muted);font-size:.8rem}
+.qty-inp{
+  width:68px;padding:4px 7px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:5px;color:var(--text);font-size:.83rem;text-align:center;
+  outline:none;font-family:inherit;transition:border .15s;
+}
+.qty-inp:focus{border-color:var(--accent)}
+.btn-row{display:flex;gap:3px;align-items:center}
+.icon-btn{
+  width:26px;height:26px;border-radius:5px;border:1px solid var(--border);
+  background:var(--surface2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.78rem;color:var(--muted);transition:all .15s;
+}
+.icon-btn.rep:hover,.icon-btn.rep.active{border-color:var(--accent);background:var(--accent-dim);color:var(--accent)}
+.icon-btn.rep.active{background:var(--accent);color:#fff}
+.icon-btn.del:hover{border-color:var(--err);background:var(--err-dim);color:var(--err)}
+.tbl-empty{text-align:center;padding:28px;color:var(--muted);font-size:.82rem}
+/* Add article btn */
+.btn-add-art{
+  width:100%;padding:7px 14px;background:transparent;
+  border:1px dashed var(--border);border-radius:var(--rs);
+  color:var(--muted);font-size:.8rem;cursor:pointer;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  transition:all .15s;margin-bottom:14px;
+}
+.btn-add-art:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+/* Footer */
+.form-footer{display:flex;align-items:center;gap:10px}
+.footer-msg{flex:1;padding:8px 12px;border-radius:var(--rs);font-size:.8rem;font-weight:500;display:none}
+.footer-msg.ok{display:block;background:var(--ok-dim);color:var(--ok);border:1px solid var(--ok-border)}
+.footer-msg.err{display:block;background:var(--err-dim);color:var(--err);border:1px solid var(--err-border)}
+.btn-group{display:flex;gap:8px;flex-shrink:0;margin-left:auto}
+.btn-sec{
+  padding:8px 16px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);cursor:pointer;font-size:.86rem;font-family:inherit;
+  transition:all .15s;
+}
+.btn-sec:hover{border-color:var(--accent);color:var(--accent)}
+.btn-pri{
+  padding:8px 18px;background:var(--accent);border:none;border-radius:var(--rs);
+  color:#fff;font-weight:600;cursor:pointer;font-size:.86rem;font-family:inherit;
+  display:flex;align-items:center;gap:5px;transition:all .15s;
+}
+.btn-pri:hover{background:var(--accent-h);transform:translateY(-1px);box-shadow:0 4px 12px rgba(245,158,11,.3)}
+.btn-pri:active{transform:none}
+.btn-pri:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
+/* Lot badges (catalog dots) */
+.lot-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.lot-OG .lot-dot{background:#34d399}
+.lot-R  .lot-dot{background:#fbbf24}
+.lot-EE .lot-dot{background:#60a5fa}
+.lot-U  .lot-dot{background:#a78bfa}
+.lot-S  .lot-dot{background:#6b7280}
+/* Toast */
+.toast{
+  position:fixed;bottom:22px;left:50%;
+  transform:translateX(-50%) translateY(6px);
+  padding:9px 18px;border-radius:var(--rs);font-size:.83rem;font-weight:600;
+  z-index:999;opacity:0;pointer-events:none;transition:all .25s;white-space:nowrap;
+}
+.toast.ok{background:var(--ok-dim);color:var(--ok);border:1px solid var(--ok-border)}
+.toast.err{background:var(--err-dim);color:var(--err);border:1px solid var(--err-border)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* Responsive */
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr;grid-template-rows:260px 1fr}
+  .catalog-panel{border-right:none;border-bottom:1px solid var(--border)}
+  .right-panel{padding:14px 16px}
+  .form-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<div class="topbar">
-  <h1><img src="/img/logo-aktivco.png" alt="AKTIVCO" style="height:28px;vertical-align:middle;margin-right:8px;">— Nouvelle demande de sortie</h1>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-left">
+    <img src="/img/logo-aktivco.png" alt="AKTIVCO" class="logo-img">
+    <span class="page-label">Nouvelle demande de sortie</span>
+  </div>
   <div class="topbar-right">
-    <div class="nav-links">
-      <a href="/aktivco-demandes.html">Mes demandes</a>
-      <a href="/aktivco-login.html" onclick="logout();return false;">Déconnexion</a>
-    </div>
+    <a href="/aktivco-materiels.html" class="nav-link">Matériels</a>
+    <a href="/aktivco-demandes.html" class="nav-link">Mes demandes</a>
+    <a href="#" class="nav-link" onclick="logout();return false;">Déconnexion</a>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
   </div>
+</header>
+
+<!-- SPLIT LAYOUT -->
+<div class="layout">
+
+  <!-- ── CATALOG SIDEBAR ── -->
+  <aside class="catalog-panel">
+    <div class="cat-header">
+      <div class="cat-title">🗂 Catalogue matériels</div>
+      <div class="replace-banner" id="replace-banner"></div>
+      <input class="cat-search" id="cat-search" type="text"
+        placeholder="Rechercher un article…" oninput="filterCatalog()">
+    </div>
+    <div class="cat-body" id="cat-body">
+      <div class="cat-empty">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+          <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8L6 7h12l-2-4z"/>
+        </svg>
+        <span>Sélectionnez un lot<br>pour afficher le catalogue</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── RIGHT PANEL ── -->
+  <main class="right-panel">
+
+    <!-- Form -->
+    <div class="card">
+      <div class="card-title">Informations de la demande</div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Lot *</label>
+          <select id="lot" onchange="onLotChange()">
+            <option value="">— Sélectionner —</option>
+            <option value="OG">OG — Nouveau Déploiement</option>
+            <option value="R">R — Recapex</option>
+            <option value="EE">EE — Energy Efficiency</option>
+            <option value="U">U — Upgrade</option>
+            <option value="S">S — Spare</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Nom du site *</label>
+          <input id="site_nom" type="text" placeholder="ex: SITE_KOU_001">
+        </div>
+        <div class="fg">
+          <label>Code projet</label>
+          <input id="projet_code" type="text" placeholder="ex: BF-2026-0045">
+        </div>
+        <div class="fg" id="typo-wrap" style="display:none">
+          <label>Typologie *</label>
+          <select id="typology_id" onchange="onTypoChange()">
+            <option value="">— Sélectionner —</option>
+          </select>
+          <div class="typo-hint" id="typo-hint"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOM table -->
+    <div class="card">
+      <div class="bom-top">
+        <div class="card-title" style="margin-bottom:0">Matériels à sortir</div>
+        <span class="bom-counter" id="bom-counter">0 article</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:120px">Référence</th>
+              <th>Désignation</th>
+              <th style="width:80px">Quantité</th>
+              <th style="width:60px">Unité</th>
+              <th style="width:60px;text-align:center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody">
+            <tr><td colspan="5" class="tbl-empty">Sélectionnez un lot pour commencer.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <button class="btn-add-art" onclick="startAdd()">
+        <span style="font-size:1.1rem;line-height:1">+</span>
+        Ajouter un article supplémentaire
+      </button>
+
+      <div class="form-footer">
+        <div class="footer-msg" id="footer-msg"></div>
+        <div class="btn-group">
+          <button class="btn-sec" onclick="window.location='/aktivco-demandes.html'">Annuler</button>
+          <button class="btn-pri" id="submit-btn" onclick="soumettre()">
+            Soumettre
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
 </div>
 
-<div class="main">
-  <div class="form-card">
-    <div class="form-row">
-      <div>
-        <label>Lot *</label>
-        <select id="lot" onchange="onLotChange()">
-          <option value="">— Sélectionner —</option>
-          <option value="OG">OG — Nouveau Déploiement</option>
-          <option value="R">Recapex</option>
-          <option value="EE">Energy Efficiency</option>
-          <option value="U">Upgrade</option>
-          <option value="S">Spare</option>
-        </select>
-      </div>
-      <div>
-        <label>Nom du site *</label>
-        <input id="site_nom" type="text" placeholder="ex: SITE_KOU_001">
-      </div>
-    </div>
-    <div class="form-row">
-      <div>
-        <label>Code projet</label>
-        <input id="projet_code" type="text" placeholder="ex: BF-2026-0045">
-      </div>
-      <div id="typo-wrap" style="display:none">
-        <label>Typologie *</label>
-        <select id="typology_id" onchange="onTypoChange()">
-          <option value="">— Sélectionner —</option>
-        </select>
-        <div class="lot-info" id="typo-info"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Matériels -->
-  <div class="form-card">
-    <div class="section-title">Matériels à sortir</div>
-
-    <!-- Recherche (lot non-OG) -->
-    <div id="search-block" style="display:none">
-      <div class="search-bar">
-        <input id="search-input" type="text" placeholder="Rechercher un article..." oninput="onSearch()">
-        <button onclick="clearSearch()">✕ Vider</button>
-      </div>
-      <div class="search-results" id="search-results"></div>
-    </div>
-
-    <!-- Tableau BOM -->
-    <table class="mat-table">
-      <thead>
-        <tr>
-          <th>ID Article</th>
-          <th>Désignation</th>
-          <th>Qté</th>
-          <th>Unité</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="items-tbody">
-        <tr><td colspan="5" class="empty">Sélectionnez un lot et une typologie pour afficher les matériels.</td></tr>
-      </tbody>
-    </table>
-
-    <div id="msg" class="msg"></div>
-    <div class="form-footer">
-      <button class="btn-secondary" onclick="window.location='/aktivco-demandes.html'">Annuler</button>
-      <button class="btn-primary" onclick="soumettre()">Soumettre la demande</button>
-    </div>
-  </div>
-</div>
+<div class="toast" id="toast"></div>
 
 <script>
-const API = "https://camusat-api.mhamed-skhiri.workers.dev";
-let TOKEN = localStorage.getItem("aktivco_token") || "";
-let USER  = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
-let allArticles = [];
-let items = []; // {article_id, libelle, quantite, unite}
-
+const API  = "https://camusat-api.mhamed-skhiri.workers.dev";
+let TOKEN  = localStorage.getItem("aktivco_token") || "";
 if (!TOKEN) window.location = "/aktivco-login.html";
 
-function logout(){ localStorage.clear(); window.location="/aktivco-login.html"; }
+// ── State ──────────────────────────────────────────────
+let items           = [];   // {article_id, libelle, quantite, unite}
+let catalogArticles = [];   // all articles for selected lot
+let replaceIndex    = -1;   // -1 = add mode, >=0 = replace that row
 
-function auth(){ return { "Content-Type":"application/json", "Authorization":"Bearer "+TOKEN }; }
-
-async function init(){
-  // Charger typologies
-  const r = await fetch(`${API}/api/aktivco/typologies`, {headers:auth()});
-  const d = await r.json();
-  const sel = document.getElementById("typology_id");
-  d.typologies.forEach(t => {
-    const o = document.createElement("option");
-    o.value = t.id; o.textContent = t.nom;
-    sel.appendChild(o);
-  });
+// ── Theme ──────────────────────────────────────────────
+(function(){
+  const t = localStorage.getItem("aktivco_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("theme-btn").textContent = t === "dark" ? "🌙" : "☀️";
+})();
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
+  localStorage.setItem("aktivco_theme", next);
 }
 
+// ── Auth helpers ───────────────────────────────────────
+function auth(){ return {"Content-Type":"application/json","Authorization":"Bearer "+TOKEN}; }
+function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"; }
+
+// ── Init ───────────────────────────────────────────────
+async function init(){
+  try{
+    const r = await fetch(`${API}/api/aktivco/typologies`, {headers:auth()});
+    const d = await r.json();
+    const sel = document.getElementById("typology_id");
+    (d.typologies||[]).forEach(t=>{
+      const o = document.createElement("option");
+      o.value = t.id; o.textContent = t.nom; sel.appendChild(o);
+    });
+  } catch(e){}
+}
+
+// ── Lot change ─────────────────────────────────────────
 async function onLotChange(){
   const lot = document.getElementById("lot").value;
-  const typoWrap = document.getElementById("typo-wrap");
-  const searchBlock = document.getElementById("search-block");
-  items = [];
-  renderTable();
-  if (!lot) { typoWrap.style.display="none"; searchBlock.style.display="none"; return; }
-  if (lot === "OG") {
-    typoWrap.style.display = "block";
-    searchBlock.style.display = "none";
-    allArticles = [];
-  } else {
-    typoWrap.style.display = "none";
-    searchBlock.style.display = "block";
-    document.getElementById("search-input").value = "";
-    document.getElementById("search-results").style.display = "none";
-    // Charger articles pour ce lot
+  items = []; replaceIndex = -1;
+  updateReplaceBanner(); renderTable();
+  document.getElementById("typo-wrap").style.display = lot === "OG" ? "block" : "none";
+  document.getElementById("typo-hint").textContent = "";
+  document.getElementById("typology_id").value = "";
+  if (!lot){ renderCatalogEmpty("Sélectionnez un lot<br>pour afficher le catalogue"); return; }
+  // Load catalog
+  try{
     const r = await fetch(`${API}/api/aktivco/articles?lot=${lot}`, {headers:auth()});
     const d = await r.json();
-    allArticles = d.articles || [];
-  }
+    catalogArticles = d.articles || [];
+  } catch(e){ catalogArticles = []; }
+  document.getElementById("cat-search").value = "";
+  renderCatalog(catalogArticles);
 }
 
+// ── Typo change ────────────────────────────────────────
 async function onTypoChange(){
   const tid = document.getElementById("typology_id").value;
-  const info = document.getElementById("typo-info");
-  items = [];
-  if (!tid) { renderTable(); info.textContent=""; return; }
-  // Charger BOM
-  const r = await fetch(`${API}/api/aktivco/typologies/${tid}/items`, {headers:auth()});
-  const d = await r.json();
-  items = d.items.map(it => ({
-    article_id: it.article_id,
-    libelle: it.libelle_override || it.libelle,
-    quantite: it.quantite,
-    unite: it.unite_bom || it.unite
-  }));
+  replaceIndex = -1; updateReplaceBanner();
+  if (!tid){ items = []; renderTable(); document.getElementById("typo-hint").textContent = ""; return; }
+  try{
+    const r = await fetch(`${API}/api/aktivco/typologies/${tid}/items`, {headers:auth()});
+    const d = await r.json();
+    items = (d.items||[]).map(it=>({
+      article_id: it.article_id,
+      libelle: it.libelle_override || it.libelle,
+      quantite: it.quantite,
+      unite: it.unite_bom || it.unite
+    }));
+    document.getElementById("typo-hint").textContent = `${items.length} article(s) dans la nomenclature standard`;
+  } catch(e){ items = []; }
   renderTable();
-  info.textContent = `${items.length} article(s) dans le lot standard`;
 }
 
+// ── Table ──────────────────────────────────────────────
 function renderTable(){
   const tbody = document.getElementById("items-tbody");
-  if (items.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty">Aucun matériel sélectionné.</td></tr>`;
+  const n = items.length;
+  document.getElementById("bom-counter").textContent = `${n} article${n!==1?"s":""}`;
+  if (!n){
+    const lot = document.getElementById("lot").value;
+    tbody.innerHTML = `<tr><td colspan="5" class="tbl-empty">${lot
+      ? "Aucun matériel — utilisez le catalogue (←) ou choisissez une typologie."
+      : "Sélectionnez un lot pour commencer."}</td></tr>`;
     return;
   }
-  tbody.innerHTML = items.map((it,i) => `
+  tbody.innerHTML = items.map((it,i)=>`
     <tr>
-      <td style="color:#a0aec0;font-size:.8rem">${it.article_id}</td>
-      <td>${it.libelle}</td>
-      <td><input type="number" min="0" step="any" value="${it.quantite}" onchange="items[${i}].quantite=+this.value"></td>
-      <td>${it.unite||''}</td>
-      <td><button class="btn-del" onclick="removeItem(${i})" title="Supprimer">🗑</button></td>
+      <td class="td-ref">${it.article_id}</td>
+      <td class="td-name">${it.libelle}</td>
+      <td><input class="qty-inp" type="number" min="0" step="any"
+        value="${it.quantite}"
+        onchange="items[${i}].quantite=+this.value"></td>
+      <td class="td-unit">${it.unite||''}</td>
+      <td>
+        <div class="btn-row">
+          <button class="icon-btn rep${replaceIndex===i?' active':''}"
+            onclick="toggleReplace(${i})" title="Remplacer">↺</button>
+          <button class="icon-btn del"
+            onclick="removeItem(${i})" title="Supprimer">✕</button>
+        </div>
+      </td>
     </tr>
   `).join("");
 }
 
-function removeItem(i){ items.splice(i,1); renderTable(); }
+function removeItem(i){
+  items.splice(i,1);
+  if (replaceIndex === i){ replaceIndex = -1; updateReplaceBanner(); }
+  renderTable();
+}
 
-function onSearch(){
-  const q = document.getElementById("search-input").value.toLowerCase().trim();
-  const res = document.getElementById("search-results");
-  if (!q || q.length < 2) { res.style.display="none"; return; }
-  const matches = allArticles.filter(a =>
-    a.id.toLowerCase().includes(q) || a.libelle.toLowerCase().includes(q)
-  ).slice(0,20);
-  if (!matches.length) { res.style.display="none"; return; }
-  res.style.display = "block";
-  res.innerHTML = matches.map(a => `
-    <div class="search-result-item" onclick="addArticle('${a.id}','${a.libelle.replace(/'/g,"\\'")}','${a.unite||"U"}')">
-      <strong style="color:#f6ad55">${a.id}</strong> — ${a.libelle.substring(0,70)}
+// ── Replace mode ───────────────────────────────────────
+function toggleReplace(i){
+  replaceIndex = (replaceIndex === i) ? -1 : i;
+  updateReplaceBanner();
+  renderTable();
+  if (replaceIndex >= 0){
+    document.getElementById("cat-search").value = "";
+    filterCatalog();
+  }
+}
+function updateReplaceBanner(){
+  const el = document.getElementById("replace-banner");
+  if (replaceIndex >= 0){
+    el.classList.add("show");
+    el.textContent = `↺ Mode remplacement actif — ligne ${replaceIndex+1}: "${items[replaceIndex]?.libelle||''}" — cliquez un article`;
+  } else {
+    el.classList.remove("show");
+  }
+}
+
+// ── Add mode (from button) ─────────────────────────────
+function startAdd(){
+  const lot = document.getElementById("lot").value;
+  if (!lot){ showToast("Sélectionnez d'abord un lot", false); return; }
+  replaceIndex = -1; updateReplaceBanner(); renderTable();
+  document.getElementById("cat-search").focus();
+  showToast("Cliquez un article dans le catalogue ←", true);
+}
+
+// ── Catalog rendering ──────────────────────────────────
+function renderCatalogEmpty(msg){
+  document.getElementById("cat-body").innerHTML = `
+    <div class="cat-empty">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8L6 7h12l-2-4z"/>
+      </svg>
+      <span>${msg}</span>
+    </div>`;
+}
+
+function renderCatalog(articles){
+  const body = document.getElementById("cat-body");
+  if (!articles.length){
+    renderCatalogEmpty("Aucun article trouvé");
+    return;
+  }
+  // Group by family
+  const families = {};
+  articles.forEach(a=>{
+    const fam = a.article || "Autres";
+    if (!families[fam]) families[fam] = [];
+    families[fam].push(a);
+  });
+  const icon = replaceIndex >= 0 ? "↺" : "+";
+  body.innerHTML = Object.entries(families).map(([fam,arts],gi)=>`
+    <div class="fam-group">
+      <button class="fam-btn${gi===0?' open':''}" onclick="toggleFam(this)">
+        <span class="fam-name">${fam}</span>
+        <span class="fam-count">${arts.length}</span>
+        <span class="fam-arrow">▶</span>
+      </button>
+      <div class="fam-list${gi===0?' open':''}">
+        ${arts.map(a=>`
+          <div class="art-item" onclick="catalogClick('${esc(a.id)}','${esc(a.libelle)}','${esc(a.unite||"U")}')">
+            <div class="art-info">
+              <div class="art-ref">${a.id}</div>
+              <div class="art-name" title="${escAttr(a.libelle)}">${a.libelle}</div>
+              ${a.unite?`<div class="art-unit">${a.unite}</div>`:''}
+            </div>
+            <div class="art-action">${icon}</div>
+          </div>
+        `).join("")}
+      </div>
     </div>
   `).join("");
 }
 
-function clearSearch(){
-  document.getElementById("search-input").value="";
-  document.getElementById("search-results").style.display="none";
+function toggleFam(btn){
+  btn.classList.toggle("open");
+  btn.nextElementSibling.classList.toggle("open");
 }
 
-function addArticle(id, libelle, unite){
-  // Éviter doublon
-  if (items.find(it=>it.article_id===id)) {
-    showMsg("Cet article est déjà dans la liste.", false);
-    return;
+function filterCatalog(){
+  const q = document.getElementById("cat-search").value.toLowerCase().trim();
+  if (!q){ renderCatalog(catalogArticles); return; }
+  const f = catalogArticles.filter(a=>
+    (a.id||"").toLowerCase().includes(q) ||
+    (a.libelle||"").toLowerCase().includes(q) ||
+    (a.article||"").toLowerCase().includes(q) ||
+    (a.sous_article||"").toLowerCase().includes(q)
+  );
+  renderCatalog(f);
+  // Expand all after search
+  document.querySelectorAll(".fam-btn").forEach(b=>{
+    b.classList.add("open");
+    b.nextElementSibling.classList.add("open");
+  });
+}
+
+function catalogClick(id, libelle, unite){
+  if (replaceIndex >= 0){
+    const prevQty = items[replaceIndex].quantite;
+    items[replaceIndex] = {article_id:id, libelle, quantite:prevQty, unite};
+    showToast(`Remplacé → ${id}`, true);
+    replaceIndex = -1;
+    updateReplaceBanner();
+    renderTable();
+  } else {
+    if (items.find(it=>it.article_id===id)){
+      showToast("Déjà dans la liste", false); return;
+    }
+    items.push({article_id:id, libelle, quantite:1, unite});
+    renderTable();
+    showToast(`Ajouté : ${id}`, true);
   }
-  items.push({article_id:id, libelle, quantite:1, unite});
-  renderTable();
-  clearSearch();
 }
 
+// ── Submit ─────────────────────────────────────────────
 async function soumettre(){
-  const lot = document.getElementById("lot").value;
-  const site = document.getElementById("site_nom").value.trim();
+  const lot    = document.getElementById("lot").value;
+  const site   = document.getElementById("site_nom").value.trim();
   const projet = document.getElementById("projet_code").value.trim();
-  const typo = document.getElementById("typology_id").value;
-  if (!lot) return showMsg("Veuillez sélectionner un lot.", false);
+  const typo   = document.getElementById("typology_id").value;
+  if (!lot)  return showMsg("Veuillez sélectionner un lot.", false);
   if (!site) return showMsg("Veuillez saisir le nom du site.", false);
   if (lot==="OG" && !typo) return showMsg("Veuillez sélectionner une typologie.", false);
   if (!items.length) return showMsg("Ajoutez au moins un matériel.", false);
-  try {
-    const r = await fetch(`${API}/api/aktivco/demandes`, {
-      method: "POST",
-      headers: auth(),
-      body: JSON.stringify({
-        lot, site_nom: site, projet_code: projet||null,
-        typology_id: typo||null,
-        items: items.map(it=>({article_id:it.article_id, libelle:it.libelle, quantite:it.quantite, unite:it.unite}))
+  const btn = document.getElementById("submit-btn");
+  btn.disabled = true;
+  try{
+    const r = await fetch(`${API}/api/aktivco/demandes`,{
+      method:"POST", headers:auth(),
+      body:JSON.stringify({
+        lot, site_nom:site, projet_code:projet||null,
+        typology_id:typo||null,
+        items:items.map(it=>({article_id:it.article_id,libelle:it.libelle,quantite:it.quantite,unite:it.unite}))
       })
     });
     const d = await r.json();
-    if (!d.ok) return showMsg(d.error||"Erreur", false);
+    if (!d.ok){ btn.disabled=false; return showMsg(d.error||"Erreur lors de la soumission.", false); }
     showMsg(`✅ Demande #${d.id} soumise — en attente de validation N1.`, true);
-    setTimeout(()=>window.location="/aktivco-demandes.html", 2000);
-  } catch(e) { showMsg("Erreur réseau.", false); }
+    setTimeout(()=>window.location="/aktivco-demandes.html", 2200);
+  } catch(e){ btn.disabled=false; showMsg("Erreur réseau.", false); }
 }
 
+// ── Helpers ────────────────────────────────────────────
+function esc(s){ return (s||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'"); }
+function escAttr(s){ return (s||"").replace(/"/g,"&quot;"); }
+
 function showMsg(txt, ok){
-  const el = document.getElementById("msg");
-  el.textContent = txt; el.className = "msg " + (ok?"ok":"err");
+  const el = document.getElementById("footer-msg");
+  el.textContent = txt; el.className = "footer-msg " + (ok?"ok":"err");
+}
+function showToast(msg, ok){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.className = "toast "+(ok?"ok":"err");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add("show")));
+  setTimeout(()=>el.classList.remove("show"), 2500);
 }
 
 init();

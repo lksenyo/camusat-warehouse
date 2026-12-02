@@ -1,11 +1,31 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="dark">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AKTIVCO — Administration</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;transition:background .2s,color .2s}
+/* Light theme overrides */
+[data-theme="light"] body{background:#f1f5f9;color:#0f172a}
+[data-theme="light"] .topbar{background:#fff;border-color:#e2e8f0}
+[data-theme="light"] .topbar-right a{color:#64748b}
+[data-theme="light"] .topbar-right a:hover{color:#d97706}
+[data-theme="light"] .stats .stat-card{background:#fff;border-color:#e2e8f0}
+[data-theme="light"] .section{background:#fff;border-color:#e2e8f0}
+[data-theme="light"] thead th{background:#f8fafc;color:#64748b;border-color:#e2e8f0}
+[data-theme="light"] tbody td{border-color:#f1f5f9}
+[data-theme="light"] tbody tr:hover td{background:#f8fafc}
+[data-theme="light"] .search-box{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+[data-theme="light"] .modal{background:#fff;border-color:#e2e8f0}
+[data-theme="light"] .modal select{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+[data-theme="light"] .ak-toggle.off{background:#f1f5f9;border-color:#e2e8f0;color:#64748b}
+[data-theme="light"] .role-cam{background:#dbeafe;color:#1e40af}
+/* Theme button */
+.theme-btn{width:32px;height:32px;border-radius:7px;border:1px solid #2d3748;background:#0f1117;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:all .15s}
+.theme-btn:hover{border-color:#f6ad55;background:rgba(246,173,85,.1)}
+[data-theme="light"] .theme-btn{border-color:#e2e8f0;background:#f8fafc}
+[data-theme="light"] .theme-btn:hover{border-color:#d97706;background:rgba(217,119,6,.08)}
 .topbar{background:#1a1f2e;border-bottom:1px solid #2d3748;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
 .topbar h1{font-size:1.1rem;font-weight:600;display:flex;align-items:center;gap:10px}
 .logo-img{height:28px;border-radius:6px;vertical-align:middle}
@@ -64,8 +84,10 @@ tbody tr:hover td{background:#1e2535}
     — Administration
   </h1>
   <div class="topbar-right">
+    <a href="/aktivco-materiels.html">Matériels</a>
     <a href="/aktivco-demandes.html">Tableau de bord</a>
     <a href="#" onclick="logout();return false;">Déconnexion</a>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
   </div>
 </div>
 
@@ -125,6 +147,20 @@ tbody tr:hover td{background:#1e2535}
 <div class="toast" id="toast"></div>
 
 <script>
+// Theme
+(function(){
+  const t = localStorage.getItem("aktivco_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  document.getElementById("theme-btn").textContent = t==="dark" ? "🌙" : "☀️";
+})();
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.getElementById("theme-btn").textContent = next==="dark" ? "🌙" : "☀️";
+  localStorage.setItem("aktivco_theme", next);
+}
+
 const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 const AK_TOKEN  = localStorage.getItem("aktivco_token") || "";
 const CAM_TOKEN = localStorage.getItem("camusat_token") || "";
