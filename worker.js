@@ -1298,7 +1298,7 @@ export default {
 
       // GET /api/admin/aktivco-acces — liste utilisateurs CAMUSAT + leur accès AKTIVCO
       if (path === "/api/admin/aktivco-acces" && method === "GET") {
-        const sess = await getSession(request);
+        const sess = await getSession(getToken(request));
         if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
         const users = await env.DB.prepare(
           `SELECT u.id, u.nom, u.email, u.role as role_camusat, u.actif,
@@ -1313,7 +1313,7 @@ export default {
 
       // POST /api/admin/aktivco-acces — accorder l'accès AKTIVCO
       if (path === "/api/admin/aktivco-acces" && method === "POST") {
-        const sess = await getSession(request);
+        const sess = await getSession(getToken(request));
         if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
         const { utilisateur_id, role } = await request.json();
         const validRoles = ["initiateur","validateur_n1","validateur_final","gestionnaire","admin"];
@@ -1326,7 +1326,7 @@ export default {
 
       // PUT /api/admin/aktivco-acces/:uid — modifier ou révoquer l'accès
       if (path.match(/^\/api\/admin\/aktivco-acces\/\d+$/) && (method === "PUT" || method === "DELETE")) {
-        const sess = await getSession(request);
+        const sess = await getSession(getToken(request));
         if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
         const uid = parseInt(path.split("/").pop());
         if (method === "DELETE") {
