@@ -276,9 +276,21 @@ function openUserModal(id = null) {
           <label style="font-size:12px;font-weight:600;color:rgba(255,255,255,.6);">
             Mot de passe ${id ? '(laisser vide = inchangé)' : '*'}
           </label>
-          <input id="u-pwd" type="password" placeholder="${id ? 'Laisser vide pour ne pas modifier' : 'Minimum 6 caractères'}"
+          ${id ? `<input id="u-pwd" type="password" placeholder="Laisser vide pour ne pas modifier"
             style="background:#2a2f42;border:1px solid rgba(255,255,255,.12);border-radius:8px;
-                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">
+                   padding:9px 12px;color:#fff;font-size:13px;outline:none;width:100%;box-sizing:border-box;">` : `
+          <div style="display:flex;gap:6px;">
+            <input id="u-pwd" type="text"
+              style="background:#1e2235;border:1px solid rgba(100,200,150,.35);border-radius:8px;
+                     padding:9px 12px;color:#7dd3a8;font-size:13px;font-family:monospace;letter-spacing:1px;
+                     outline:none;flex:1;box-sizing:border-box;">
+            <button onclick="genPwd()" title="Regénérer un mot de passe" type="button"
+              style="background:#2a2f42;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:9px 14px;
+                     color:rgba(255,255,255,.8);cursor:pointer;font-size:18px;flex-shrink:0;">⟳</button>
+          </div>
+          <div style="font-size:11px;color:rgba(255,255,255,.35);margin-top:3px;">
+            <i class="ti ti-mail" style="font-size:11px;"></i> Généré automatiquement — sera envoyé par email à l'utilisateur
+          </div>`}
         </div>
         ${id ? `
         <div style="display:flex;flex-direction:column;gap:5px;">
@@ -308,9 +320,22 @@ function openUserModal(id = null) {
 
   // Pré-sélectionner le rôle
   if (u) document.getElementById('u-role').value = u.role;
+  // Auto-générer le mot de passe pour les nouveaux comptes
+  if (!id) setTimeout(genPwd, 50);
 
   // Fermer en cliquant sur le fond
   overlay.addEventListener('click', e => { if (e.target === overlay) closeUserModal(); });
+}
+
+function genPwd() {
+  const upper  = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower  = 'abcdefghjkmnpqrstuvwxyz';
+  const digits = '23456789';
+  let p = 'Cam@';
+  for (let i = 0; i < 3; i++) p += upper[Math.floor(Math.random() * upper.length)];
+  for (let i = 0; i < 3; i++) p += digits[Math.floor(Math.random() * digits.length)];
+  const f = document.getElementById('u-pwd');
+  if (f) f.value = p;
 }
 
 async function saveUser() {

@@ -653,6 +653,29 @@ export default {
         } catch(e) { return err("Email déjà utilisé."); }
       }
 
+      // ── POST /api/admin/resend-bienvenue ─────────────
+      if (path === "/api/admin/resend-bienvenue" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session || session.role !== "admin") return err("Accès refusé.", 403);
+        const EXCLUDE = ["ntapsoba@camusat.com"];
+        const users = await env.DB.prepare("SELECT id, nom, email, role FROM utilisateurs WHERE actif=1").all();
+        const results = [];
+        for (const u of users.results) {
+          if (EXCLUDE.includes(u.email.toLowerCase())) {
+            results.push({ email: u.email, status: "ignoré" });
+            continue;
+          }
+          // Générer un mot de passe temporaire
+          const suffix = String(Math.floor(1000 + Math.random() * 9000));
+          const tmpPass = `Camusat@${suffix}`;
+          const hashedPass = await hashPassword(tmpPass);
+          await env.DB.prepare("UPDATE utilisateurs SET mot_de_passe=?, premier_connexion=1 WHERE id=?").bind(hashedPass, u.id).run();
+          const sent = await mail(u.email, "🎉 Bienvenue sur CAMUSAT BF — Stock Magasin", emailBienvenue({ nom: u.nom, email: u.email, mot_de_passe: tmpPass, role: u.role }));
+          results.push({ email: u.email, nom: u.nom, status: sent ? "envoyé" : "erreur_mail", mot_de_passe: tmpPass });
+        }
+        return json({ ok: true, results });
+      }
+
       // ── PUT /api/utilisateurs/:id ────────────────────
       if (path.match(/^\/api\/utilisateurs\/[^/]+$/) && method === "PUT") {
         const id = path.split("/")[3];
