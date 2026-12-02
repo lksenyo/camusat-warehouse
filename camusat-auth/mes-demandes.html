@@ -365,7 +365,7 @@ function renderTable(demandes) {
             </div>
           </td>
           <td>
-            <div style="display:flex;gap:5px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${d.statut === 'rejete' ? `
                 <button class="btn btn-sm" style="background:var(--warning-bg);color:var(--warning);border-color:var(--warning-bdr);" onclick="voirRejet('${d.motif_rejet||''}')">
                   <i class="ti ti-info-circle"></i> Motif
@@ -374,12 +374,34 @@ function renderTable(demandes) {
                   <i class="ti ti-refresh"></i> Resoumettre
                 </button>
               ` : ''}
+              ${(d.statut === 'approuve' && user?.role === 'gestionnaire_stock') ? `
+                <button class="btn btn-sm" style="background:#1a7a45;color:#fff;border-color:#1a7a45;" onclick="confirmerSortie(${d.id},'${(d.materiel_nom||'').replace(/'/g,"\\'")}')">
+                  <i class="ti ti-package-export"></i> Confirmer sortie
+                </button>
+              ` : ''}
             </div>
           </td>
         </tr>`;
       }).join('')}
     </tbody>
   </table>`;
+}
+
+async function confirmerSortie(id, nom) {
+  if (!confirm(`Confirmer que le matériel "${nom}" a bien été sorti du magasin ?`)) return;
+  try {
+    const res = await fetch(`${API}/api/demandes/${id}/valider`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'executer' })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Erreur');
+    showToast('Sortie confirmée. Le demandeur a été notifié.', 'success');
+    await loadDemandes();
+  } catch(e) {
+    showToast('Erreur : ' + e.message, 'error');
+  }
 }
 
 function voirRejet(motif) {

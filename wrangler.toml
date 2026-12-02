@@ -6,3 +6,6 @@ compatibility_date = "2026-08-14"
 binding = "DB"
 database_name = "camusat-stock-db"
 database_id = "7732b618-809f-4ef5-9154-a860d838356e"
+
+[triggers]
+crons = ["0 7 * * 1"]

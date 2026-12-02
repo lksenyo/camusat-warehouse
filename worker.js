@@ -270,6 +270,250 @@ function emailAlerteStock({ nom, ref, qte, seuil, unite }) {
   </div>`;
 }
 
+function emailBonDeSortie(demande, demandeur, valideurN1, valideurN2) {
+  const bon     = `BS-${String(demande.id).padStart(4,"0")}`;
+  const dateStr = new Date().toLocaleDateString("fr-FR", { day:"2-digit", month:"2-digit", year:"numeric" });
+  return `<div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;background:#fff;">
+
+    <!-- En-tête CAMUSAT -->
+    <table style="width:100%;border-collapse:collapse;border:2px solid #003366;margin-bottom:0;">
+      <tr>
+        <td style="width:30%;padding:14px 18px;border-right:2px solid #003366;vertical-align:middle;">
+          <div style="font-size:22px;font-weight:900;color:#003366;letter-spacing:1px;">CAMUSAT</div>
+          <div style="font-size:11px;color:#64748b;">Burkina Faso</div>
+        </td>
+        <td style="padding:14px 18px;text-align:center;vertical-align:middle;">
+          <div style="font-size:17px;font-weight:800;color:#003366;text-transform:uppercase;letter-spacing:1px;">BON DE SORTIE DE STOCK</div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px;">Magasin central — CAMUSAT BF</div>
+        </td>
+        <td style="width:28%;padding:14px 18px;border-left:2px solid #003366;text-align:right;vertical-align:middle;">
+          <div style="font-size:11px;color:#64748b;">N° Bon</div>
+          <div style="font-size:18px;font-weight:900;color:#E31E24;">${bon}</div>
+          <div style="font-size:11px;color:#64748b;margin-top:4px;">Date : ${dateStr}</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Infos demande -->
+    <table style="width:100%;border-collapse:collapse;border:2px solid #003366;border-top:none;margin-bottom:0;">
+      <tr>
+        <td style="width:50%;padding:10px 18px;border-right:1px solid #cdd5e0;font-size:12px;">
+          <span style="color:#64748b;display:block;margin-bottom:2px;">Demandeur</span>
+          <strong style="color:#003366;">${demandeur.nom}</strong>
+          <span style="color:#64748b;font-size:11px;display:block;">${ROLES[demandeur.role]||demandeur.role}</span>
+        </td>
+        <td style="width:50%;padding:10px 18px;font-size:12px;">
+          <span style="color:#64748b;display:block;margin-bottom:2px;">Bénéficiaire</span>
+          <strong style="color:#003366;">${demande.beneficiaire||"—"}</strong>
+        </td>
+      </tr>
+      <tr style="border-top:1px solid #cdd5e0;">
+        <td style="padding:10px 18px;font-size:12px;">
+          <span style="color:#64748b;display:block;margin-bottom:2px;">Destination</span>
+          <strong>${demande.destination||"—"}</strong>
+        </td>
+        <td style="padding:10px 18px;font-size:12px;border-left:1px solid #cdd5e0;">
+          <span style="color:#64748b;display:block;margin-bottom:2px;">Réf. demande</span>
+          <strong>#DEM-${String(demande.id).padStart(4,"0")}</strong>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Tableau matériel -->
+    <table style="width:100%;border-collapse:collapse;border:2px solid #003366;border-top:none;margin-bottom:0;">
+      <thead>
+        <tr style="background:#003366;color:white;">
+          <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;">Désignation du matériel</th>
+          <th style="padding:9px 14px;text-align:center;font-size:12px;font-weight:600;">Quantité</th>
+          <th style="padding:9px 14px;text-align:center;font-size:12px;font-weight:600;">Unité</th>
+          <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;">Motif</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="background:#f7f8fa;">
+          <td style="padding:11px 14px;font-size:13px;font-weight:600;color:#003366;">${demande.materiel_nom}</td>
+          <td style="padding:11px 14px;text-align:center;font-size:16px;font-weight:900;color:#E31E24;">${demande.quantite}</td>
+          <td style="padding:11px 14px;text-align:center;font-size:13px;">${demande.unite||"U"}</td>
+          <td style="padding:11px 14px;font-size:12px;color:#64748b;">${demande.motif||"—"}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Validations -->
+    <table style="width:100%;border-collapse:collapse;border:2px solid #003366;border-top:none;margin-bottom:0;">
+      <tr style="background:#e8eff8;">
+        <td colspan="2" style="padding:7px 14px;font-size:11px;font-weight:700;color:#003366;text-transform:uppercase;letter-spacing:.5px;">Visas de validation</td>
+      </tr>
+      <tr>
+        <td style="padding:10px 14px;font-size:12px;border-right:1px solid #cdd5e0;width:50%;">
+          <span style="color:#64748b;">S1 — O&M Manager :</span>
+          <span style="color:#1a7a45;font-weight:700;margin-left:6px;">✓ ${valideurN1?.nom||"eouedraogo@camusat.com"}</span>
+        </td>
+        <td style="padding:10px 14px;font-size:12px;width:50%;">
+          <span style="color:#64748b;">S2 — Directeur des opérations :</span>
+          <span style="color:#1a7a45;font-weight:700;margin-left:6px;">✓ ${valideurN2?.nom||session?.nom||"—"}</span>
+        </td>
+      </tr>
+    </table>
+
+    <!-- Signatures -->
+    <table style="width:100%;border-collapse:collapse;border:2px solid #003366;border-top:none;">
+      <tr>
+        <td style="padding:18px 14px;text-align:center;border-right:1px solid #cdd5e0;width:33%;font-size:11px;color:#64748b;">
+          <div style="font-weight:600;color:#003366;margin-bottom:28px;">Préparateur (Gestionnaire)</div>
+          <div style="border-top:1px solid #003366;padding-top:6px;">Nom & Signature</div>
+        </td>
+        <td style="padding:18px 14px;text-align:center;border-right:1px solid #cdd5e0;width:33%;font-size:11px;color:#64748b;">
+          <div style="font-weight:600;color:#003366;margin-bottom:28px;">Réceptionnaire</div>
+          <div style="border-top:1px solid #003366;padding-top:6px;">Nom & Signature</div>
+        </td>
+        <td style="padding:18px 14px;text-align:center;width:34%;font-size:11px;color:#64748b;">
+          <div style="font-weight:600;color:#003366;margin-bottom:28px;">Responsable magasin</div>
+          <div style="border-top:1px solid #003366;padding-top:6px;">Nom & Signature</div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="background:#003366;padding:10px;text-align:center;margin-top:0;">
+      <p style="color:rgba(255,255,255,.4);font-size:10px;margin:0;">CAMUSAT Burkina Faso · Document généré automatiquement · ${bon} · ${dateStr}</p>
+    </div>
+  </div>`;
+}
+
+function emailRapportHebdo({ semaine, sorties, entrees, alertes, top5 }) {
+  const dateStr = new Date().toLocaleDateString('fr-FR', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  const rowStyle = (i) => i % 2 === 0 ? 'background:#f7f8fa;' : '';
+  return `<div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;">
+    <div style="background:#003366;padding:24px;text-align:center;">
+      <h1 style="color:white;margin:0;font-size:22px;">CAMUSAT BF — Rapport hebdomadaire</h1>
+      <p style="color:rgba(255,255,255,.6);font-size:13px;margin:6px 0 0;">Semaine du ${semaine} · Généré le ${dateStr}</p>
+    </div>
+    <div style="padding:24px;background:#f7f8fa;">
+
+      <!-- KPIs -->
+      <div style="display:flex;gap:12px;margin-bottom:20px;">
+        <div style="flex:1;background:white;border-radius:10px;padding:16px;text-align:center;border:1px solid #dde1e9;">
+          <div style="font-size:28px;font-weight:700;color:#003366;">${sorties.total}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">Sorties validées</div>
+        </div>
+        <div style="flex:1;background:white;border-radius:10px;padding:16px;text-align:center;border:1px solid #dde1e9;">
+          <div style="font-size:28px;font-weight:700;color:#1a7a45;">${entrees.total}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">Entrées reçues</div>
+        </div>
+        <div style="flex:1;background:white;border-radius:10px;padding:16px;text-align:center;border:1px solid ${alertes.length > 0 ? '#fecaca' : '#dde1e9'};">
+          <div style="font-size:28px;font-weight:700;color:${alertes.length > 0 ? '#E31E24' : '#64748b'};">${alertes.length}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">Alertes stock</div>
+        </div>
+      </div>
+
+      <!-- Top sorties -->
+      ${top5.length > 0 ? `
+      <div style="background:white;border-radius:10px;padding:20px;border:1px solid #dde1e9;margin-bottom:16px;">
+        <h3 style="margin:0 0 14px;color:#003366;font-size:14px;">📦 Top matériels sortis cette semaine</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr style="background:#003366;color:white;font-size:12px;">
+            <th style="padding:8px;text-align:left;">Matériel</th>
+            <th style="padding:8px;text-align:center;">Qté sortie</th>
+            <th style="padding:8px;text-align:center;">Nbre mouvements</th>
+          </tr></thead>
+          <tbody>
+            ${top5.map((r, i) => `<tr style="${rowStyle(i)}">
+              <td style="padding:8px;font-size:13px;">${r.nom}</td>
+              <td style="padding:8px;text-align:center;font-weight:700;color:#E31E24;">${r.qte_total}</td>
+              <td style="padding:8px;text-align:center;color:#64748b;">${r.nb}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : ''}
+
+      <!-- Alertes stock -->
+      ${alertes.length > 0 ? `
+      <div style="background:white;border:2px solid #fecaca;border-radius:10px;padding:20px;margin-bottom:16px;">
+        <h3 style="margin:0 0 14px;color:#E31E24;font-size:14px;">⚠️ Matériels en stock critique</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr style="background:#fef2f2;font-size:12px;color:#64748b;">
+            <th style="padding:8px;text-align:left;">Matériel</th>
+            <th style="padding:8px;text-align:center;">Stock actuel</th>
+            <th style="padding:8px;text-align:center;">Seuil</th>
+          </tr></thead>
+          <tbody>
+            ${alertes.map((a, i) => `<tr style="${rowStyle(i)}">
+              <td style="padding:8px;font-size:13px;">${a.nom}</td>
+              <td style="padding:8px;text-align:center;font-weight:700;color:#E31E24;">${a.qte} ${a.unite||''}</td>
+              <td style="padding:8px;text-align:center;color:#64748b;">${a.seuil}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : `<div style="background:#e6f4ed;border:1px solid #a8d5bb;border-radius:8px;padding:12px;text-align:center;color:#1a7a45;font-size:13px;margin-bottom:16px;">✅ Aucune alerte stock cette semaine.</div>`}
+
+      <div style="text-align:center;margin-top:8px;">
+        <a href="${APP_URL}/index.html" style="background:#003366;color:white;padding:12px 32px;border-radius:8px;text-decoration:none;font-weight:700;font-size:14px;display:inline-block;">Accéder au tableau de bord →</a>
+      </div>
+    </div>
+    <div style="background:#003366;padding:12px;text-align:center;">
+      <p style="color:rgba(255,255,255,.4);font-size:11px;margin:0;">© 2026 CAMUSAT Burkina Faso · Rapport automatique</p>
+    </div>
+  </div>`;
+}
+
+async function sendRapportHebdo(env) {
+  const resendKey = env.RESEND_API_KEY;
+  const mail = (to, subject, html) => sendEmail(to, subject, html, resendKey);
+
+  // Semaine (lundi → dimanche passé)
+  const now = new Date();
+  const lundi = new Date(now); lundi.setDate(now.getDate() - 7);
+  const semaine = lundi.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) +
+    ' au ' + now.toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' });
+
+  // Stats sorties de la semaine
+  const sortiesRow = await env.DB.prepare(`
+    SELECT COUNT(*) as total, COALESCE(SUM(quantite),0) as qte
+    FROM mouvements WHERE type='sortie'
+    AND date >= datetime('now','-7 days')
+  `).first();
+
+  // Stats entrées
+  const entreesRow = await env.DB.prepare(`
+    SELECT COUNT(*) as total, COALESCE(SUM(quantite),0) as qte
+    FROM mouvements WHERE type='entree'
+    AND date >= datetime('now','-7 days')
+  `).first();
+
+  // Top 5 matériels sortis
+  const top5Res = await env.DB.prepare(`
+    SELECT materiel_nom as nom, COUNT(*) as nb, SUM(quantite) as qte_total
+    FROM mouvements WHERE type='sortie'
+    AND date >= datetime('now','-7 days')
+    GROUP BY materiel_nom ORDER BY qte_total DESC LIMIT 5
+  `).all();
+
+  // Alertes stock critique
+  const alertesRes = await env.DB.prepare(`
+    SELECT nom, ref, qte, seuil, unite FROM materiels
+    WHERE qte <= seuil AND societe='camusat'
+    ORDER BY (seuil - qte) DESC LIMIT 15
+  `).all();
+
+  const payload = {
+    semaine,
+    sorties: { total: sortiesRow?.total || 0, qte: sortiesRow?.qte || 0 },
+    entrees: { total: entreesRow?.total || 0, qte: entreesRow?.qte || 0 },
+    alertes: alertesRes.results || [],
+    top5:    top5Res.results    || [],
+  };
+  const html = emailRapportHebdo(payload);
+
+  // Destinataires : admins + gestionnaire_stock
+  const destinataires = await env.DB.prepare(`
+    SELECT email, nom FROM utilisateurs
+    WHERE actif=1 AND role IN ('admin','gestionnaire_stock')
+  `).all();
+  for (const u of (destinataires.results || [])) {
+    await mail(u.email, `📊 Rapport hebdomadaire CAMUSAT BF — Semaine du ${semaine}`, html);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const CORS = getCORS(request);
@@ -893,10 +1137,18 @@ export default {
             return json({ ok: true, message: "Demande rejetée." });
           }
           await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n2_id=?, valide_n2_le=datetime("now") WHERE id=?').bind("approuve", session.uid, id).run();
-          const gestionnaire = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1 LIMIT 1").first();
-          if (gestionnaire) await mail(gestionnaire.email, `📦 Demande prête — #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailGestionnaire(demande, demandeur, gestionnaire));
+          // Récupérer valideur N1 pour le bon de sortie
+          const valideurN1 = demande.valideur_n1_id
+            ? await env.DB.prepare("SELECT * FROM utilisateurs WHERE id=?").bind(demande.valideur_n1_id).first()
+            : null;
+          // Envoyer le bon de sortie à TOUS les gestionnaires de stock
+          const gestionnaires = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1").all();
+          const bonHtml = emailBonDeSortie(demande, demandeur, valideurN1, { nom: session.nom });
+          for (const g of gestionnaires.results) {
+            await mail(g.email, `📋 Bon de sortie BS-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, bonHtml);
+          }
           await mail(demandeur.email, `✓ Demande approuvée S2 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s2", "S2"));
-          return json({ ok: true, message: "Validé S2. Gestionnaire notifié." });
+          return json({ ok: true, message: "Validé S2. Bon de sortie envoyé au gestionnaire." });
         }
 
         if (EXECUTANTS.includes(session.role) && demande.statut === "approuve") {
@@ -980,5 +1232,10 @@ export default {
         headers: { "Content-Type": "application/json", ...getCORS(request) },
       });
     }
+  },
+
+  // ── Cron : rapport hebdomadaire chaque lundi à 7h UTC ──
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendRapportHebdo(env));
   },
 };
