@@ -37,6 +37,28 @@
   </div>
 </div>
 
+<!-- Modal ajouter bénéficiaire -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Ajouter un bénéficiaire</h3>
+      <button class="modal-close" onclick="closeAddModal()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom du bénéficiaire <span style="color:var(--red)">*</span></label>
+        <input class="form-input" id="add-nom" placeholder="Ex: Jean DUPONT ou Équipe FME X" autofocus
+          onkeydown="if(event.key==='Enter')addBeneficiaire()">
+        <div class="form-hint">Ce bénéficiaire apparaîtra dans le formulaire de sortie de stock.</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeAddModal()">Annuler</button>
+      <button class="btn btn-blue" id="add-btn" onclick="addBeneficiaire()"><i class="ti ti-plus"></i> Ajouter</button>
+    </div>
+  </div>
+</div>
+
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script>
@@ -77,6 +99,7 @@ document.getElementById('app').innerHTML = `
       </div>
       <div class="topbar-right">
         <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
+        <button class="btn btn-blue btn-sm" onclick="openAddModal()" style="gap:6px;"><i class="ti ti-user-plus"></i> Ajouter un bénéficiaire</button>
         <button class="btn-icon" onclick="resetAllNames()" title="Réinitialiser tous les noms"><i class="ti ti-refresh"></i></button>
         <button class="btn-icon" onclick="logout()" title="Déconnexion"><i class="ti ti-logout"></i></button>
       </div>
@@ -270,9 +293,52 @@ function logout() {
   window.location.href = 'login.html';
 }
 
-// Fermer modal sur clic extérieur
+// Fermer modal renommer sur clic extérieur
 document.getElementById('modal-ben').addEventListener('click', function(e) {
   if (e.target === this) closeModal();
+});
+
+// ── Modal ajouter bénéficiaire ──
+function openAddModal() {
+  document.getElementById('add-nom').value = '';
+  document.getElementById('modal-add').classList.add('open');
+  setTimeout(() => document.getElementById('add-nom').focus(), 100);
+}
+
+function closeAddModal() {
+  document.getElementById('modal-add').classList.remove('open');
+}
+
+async function addBeneficiaire() {
+  const nom = document.getElementById('add-nom').value.trim();
+  if (!nom) { showToast('Veuillez entrer un nom.', 'error'); return; }
+  const btn = document.getElementById('add-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader"></i> En cours…';
+  try {
+    const res = await fetch(`${API}/api/techniciens`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nom })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    // Ajouter localement
+    beneficiaires.push({ id: data.id, code: nom, nom });
+    updateKPIs();
+    renderTable();
+    showToast(`Bénéficiaire "${nom}" ajouté avec succès.`, 'success');
+    closeAddModal();
+  } catch(e) {
+    showToast('Erreur : ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="ti ti-plus"></i> Ajouter';
+  }
+}
+
+document.getElementById('modal-add').addEventListener('click', function(e) {
+  if (e.target === this) closeAddModal();
 });
 
 // Chargement initial depuis l'API

@@ -530,6 +530,28 @@ export default {
         return json({ ok: true, techniciens: res.results });
       }
 
+      // ── POST /api/techniciens ─────────────────────────
+      if (path === "/api/techniciens" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!["admin","gestionnaire_stock"].includes(session.role)) return err("Droits insuffisants.", 403);
+        const { nom } = await request.json();
+        if (!nom?.trim()) return err("Nom requis.");
+        const id = "ben_" + Date.now().toString(36);
+        await env.DB.prepare("INSERT INTO techniciens (id, nom, est_demandeur) VALUES (?, ?, 1)").bind(id, nom.trim()).run();
+        return json({ ok: true, id, message: "Bénéficiaire ajouté." });
+      }
+
+      // ── DELETE /api/techniciens/:id ───────────────────
+      if (path.match(/^\/api\/techniciens\/[^/]+$/) && method === "DELETE") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!["admin","gestionnaire_stock"].includes(session.role)) return err("Droits insuffisants.", 403);
+        const techId = path.split("/").pop();
+        await env.DB.prepare("DELETE FROM techniciens WHERE id=?").bind(techId).run();
+        return json({ ok: true });
+      }
+
       // ── GET /api/materiels ───────────────────────────
       if (path === "/api/materiels" && method === "GET") {
         const session = await getSession(getToken(request));
