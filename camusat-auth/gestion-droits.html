@@ -97,49 +97,100 @@ document.getElementById('app').innerHTML = `
     <nav class="tabs">
       <a class="tab" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
       <a class="tab" href="admin.html"><i class="ti ti-users"></i> Utilisateurs</a>
-      <a class="tab active"><i class="ti ti-shield-check"></i> Droits</a>
+      <a class="tab active" id="tab-droits" onclick="showTab('droits')"><i class="ti ti-shield-check"></i> Droits</a>
+      <a class="tab" id="tab-aktivco" onclick="showTab('aktivco')" style="cursor:pointer"><i class="ti ti-bolt"></i> Accès AKTIVCO</a>
     </nav>
     <main class="content">
-      <div class="card fade-in">
-        <div class="card-head">
-          <div>
-            <h3><i class="ti ti-shield-check" style="color:var(--red)"></i> Permissions par utilisateur</h3>
-            <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">
-              L'administrateur a toujours accès à tout. Les modifications sont sauvegardées automatiquement.
-            </p>
+      <!-- ── Section droits CAMUSAT ── -->
+      <div id="section-droits">
+        <div class="card fade-in">
+          <div class="card-head">
+            <div>
+              <h3><i class="ti ti-shield-check" style="color:var(--red)"></i> Permissions par utilisateur</h3>
+              <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">
+                L'administrateur a toujours accès à tout. Les modifications sont sauvegardées automatiquement.
+              </p>
+            </div>
+          </div>
+          <div class="card-body" style="padding:16px 20px;">
+            <div class="filter-bar" style="margin-bottom:16px;">
+              <input class="filter-input" id="f-search" placeholder="🔍 Filtrer par nom ou rôle…" oninput="filterUsers()">
+              <select class="form-select" style="width:auto;min-width:160px;" id="f-role" onchange="filterUsers()">
+                <option value="">Tous les rôles</option>
+              </select>
+            </div>
+            <div id="table-wrap">
+              <div class="empty-state" style="padding:40px;"><p>Chargement…</p></div>
+            </div>
           </div>
         </div>
-        <div class="card-body" style="padding:16px 20px;">
-          <div class="filter-bar" style="margin-bottom:16px;">
-            <input class="filter-input" id="f-search" placeholder="🔍 Filtrer par nom ou rôle…" oninput="filterUsers()">
-            <select class="form-select" style="width:auto;min-width:160px;" id="f-role" onchange="filterUsers()">
-              <option value="">Tous les rôles</option>
-            </select>
-          </div>
-          <div id="table-wrap">
-            <div class="empty-state" style="padding:40px;"><p>Chargement…</p></div>
+        <!-- Légende -->
+        <div class="card fade-in" style="margin-top:14px;">
+          <div class="card-head"><h3><i class="ti ti-info-circle"></i> Légende des permissions</h3></div>
+          <div class="card-body" style="padding:12px 20px 16px;">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              ${PERMS.map(p => `
+                <div style="display:flex;align-items:center;gap:8px;background:var(--bg-secondary);
+                            border-radius:8px;padding:8px 12px;border:1px solid var(--border);">
+                  <i class="ti ${p.icon}" style="color:var(--red);font-size:16px;"></i>
+                  <div>
+                    <div style="font-size:12px;font-weight:600;">${p.label}</div>
+                    <div style="font-size:11px;color:var(--text-muted);">${permDesc(p.key)}</div>
+                  </div>
+                </div>`).join('')}
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Légende -->
-      <div class="card fade-in" style="margin-top:14px;">
-        <div class="card-head"><h3><i class="ti ti-info-circle"></i> Légende des permissions</h3></div>
-        <div class="card-body" style="padding:12px 20px 16px;">
-          <div style="display:flex;flex-wrap:wrap;gap:10px;">
-            ${PERMS.map(p => `
-              <div style="display:flex;align-items:center;gap:8px;background:var(--bg-secondary);
-                          border-radius:8px;padding:8px 12px;border:1px solid var(--border);">
-                <i class="ti ${p.icon}" style="color:var(--red);font-size:16px;"></i>
-                <div>
-                  <div style="font-size:12px;font-weight:600;">${p.label}</div>
-                  <div style="font-size:11px;color:var(--text-muted);">${permDesc(p.key)}</div>
-                </div>
-              </div>`).join('')}
+      <!-- ── Section accès AKTIVCO ── -->
+      <div id="section-aktivco" style="display:none;">
+        <div class="card fade-in">
+          <div class="card-head" style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <h3><i class="ti ti-bolt" style="color:#f6ad55"></i> Accès AKTIVCO</h3>
+              <p style="font-size:12px;color:var(--text-muted);margin:4px 0 0;">
+                Accordez l'accès AKTIVCO aux utilisateurs CAMUSAT et définissez leur rôle.
+              </p>
+            </div>
+            <div id="ak-save-ind" style="font-size:12px;color:var(--success);opacity:0;transition:opacity .3s;">
+              <i class="ti ti-check"></i> Enregistré
+            </div>
+          </div>
+          <div class="card-body" style="padding:16px 20px;">
+            <div id="ak-table-wrap"><p style="color:var(--text-muted);padding:20px;">Chargement…</p></div>
           </div>
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Modal AKTIVCO accès -->
+  <div id="ak-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;">
+    <div style="background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:28px;width:400px;max-width:95vw;">
+      <h3 style="font-size:1rem;font-weight:600;margin-bottom:16px;color:#fff;" id="ak-modal-title">Accès AKTIVCO</h3>
+      <div id="ak-modal-msg" style="display:none;padding:9px 14px;border-radius:7px;font-size:.82rem;margin-bottom:12px;"></div>
+      <input type="hidden" id="ak-uid">
+      <label style="display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px;">Utilisateur</label>
+      <input id="ak-nom" type="text" disabled style="width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#718096;font-size:.9rem;margin-bottom:14px;">
+      <label style="display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px;">Rôle AKTIVCO</label>
+      <select id="ak-role" style="width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.9rem;margin-bottom:14px;">
+        <option value="initiateur">Initiateur</option>
+        <option value="validateur_n1">Validateur N1</option>
+        <option value="validateur_final">Validateur Final</option>
+        <option value="gestionnaire">Gestionnaire</option>
+        <option value="admin">Admin</option>
+      </select>
+      <label style="display:block;font-size:.8rem;color:#a0aec0;margin-bottom:4px;">Statut</label>
+      <select id="ak-actif" style="width:100%;padding:9px 12px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.9rem;margin-bottom:20px;">
+        <option value="1">Actif</option>
+        <option value="0">Inactif</option>
+      </select>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button onclick="closeAkModal()" style="padding:9px 18px;background:#2d3748;border:none;border-radius:7px;color:#e2e8f0;cursor:pointer;">Annuler</button>
+        <button onclick="saveAkAcces()" style="padding:9px 20px;background:#f6ad55;border:none;border-radius:7px;color:#0f1117;font-weight:700;cursor:pointer;">Enregistrer</button>
+      </div>
+    </div>
   </div>
 `;
 
@@ -350,6 +401,145 @@ function showSaved() {
 }
 
 loadUsers();
+
+// ── Gestion onglets ──
+function showTab(tab) {
+  document.getElementById('section-droits').style.display  = tab === 'droits'  ? '' : 'none';
+  document.getElementById('section-aktivco').style.display = tab === 'aktivco' ? '' : 'none';
+  document.getElementById('tab-droits').classList.toggle('active',  tab === 'droits');
+  document.getElementById('tab-aktivco').classList.toggle('active', tab === 'aktivco');
+  if (tab === 'aktivco') loadAkUsers();
+}
+
+// ── AKTIVCO access management ──
+const AK_ROLE_LABELS = {
+  initiateur:'Initiateur', validateur_n1:'Validateur N1',
+  validateur_final:'Validateur Final', gestionnaire:'Gestionnaire', admin:'Admin'
+};
+const AK_ROLE_COLORS = {
+  initiateur:'#065f46', validateur_n1:'#1e40af', validateur_final:'#92400e',
+  gestionnaire:'#5b21b6', admin:'#991b1b'
+};
+const AK_ROLE_BG = {
+  initiateur:'#d1fae5', validateur_n1:'#dbeafe', validateur_final:'#fef3c7',
+  gestionnaire:'#ede9fe', admin:'#fee2e2'
+};
+
+let akUsers = [];
+
+async function loadAkUsers() {
+  document.getElementById('ak-table-wrap').innerHTML = '<p style="color:var(--text-muted);padding:20px;">Chargement…</p>';
+  try {
+    const r = await fetch(`${API}/api/admin/aktivco-acces`, { headers: { 'Authorization': `Bearer ${_token}` } });
+    const d = await r.json();
+    if (!d.ok) { document.getElementById('ak-table-wrap').innerHTML = `<p style="color:var(--red);padding:20px;">${d.error}</p>`; return; }
+    akUsers = d.users;
+    renderAkTable();
+  } catch(e) {
+    document.getElementById('ak-table-wrap').innerHTML = '<p style="color:var(--red);padding:20px;">Erreur réseau.</p>';
+  }
+}
+
+function renderAkTable() {
+  const wrap = document.getElementById('ak-table-wrap');
+  if (!akUsers.length) { wrap.innerHTML = '<p style="color:var(--text-muted);padding:20px;">Aucun utilisateur.</p>'; return; }
+  wrap.innerHTML = `
+    <table class="perms-table">
+      <thead>
+        <tr>
+          <th>Utilisateur</th>
+          <th>Rôle CAMUSAT</th>
+          <th style="text-align:center;">Accès AKTIVCO</th>
+          <th style="text-align:center;">Rôle AKTIVCO</th>
+          <th style="text-align:center;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${akUsers.map(u => {
+          const hasAcces = u.role_aktivco && u.aktivco_actif == 1;
+          const inactive = u.role_aktivco && u.aktivco_actif == 0;
+          return `
+          <tr>
+            <td>
+              <div class="user-cell">
+                <div class="u-avatar">${u.nom.charAt(0).toUpperCase()}</div>
+                <div><div class="u-nom">${u.nom}</div><div class="u-role">${u.email}</div></div>
+              </div>
+            </td>
+            <td><span style="font-size:.8rem;color:var(--text-muted);">${u.role_camusat||'—'}</span></td>
+            <td style="text-align:center;">
+              ${hasAcces
+                ? '<span style="color:#22c55e;font-weight:600;font-size:.85rem;">✅ Actif</span>'
+                : inactive
+                  ? '<span style="color:#ef4444;font-size:.85rem;">🚫 Suspendu</span>'
+                  : '<span style="color:#6b7280;font-size:.85rem;">— Aucun</span>'}
+            </td>
+            <td style="text-align:center;">
+              ${u.role_aktivco
+                ? `<span style="display:inline-block;padding:3px 10px;border-radius:12px;font-size:.75rem;font-weight:700;background:${AK_ROLE_BG[u.role_aktivco]||'#f3f4f6'};color:${AK_ROLE_COLORS[u.role_aktivco]||'#374151'};">${AK_ROLE_LABELS[u.role_aktivco]||u.role_aktivco}</span>`
+                : '<span style="color:#6b7280;font-size:.82rem;">—</span>'}
+            </td>
+            <td style="text-align:center;">
+              <button onclick="openAkModal(${u.id},'${u.nom.replace(/'/g,"\\'")}'${u.role_aktivco?`,'${u.role_aktivco}',${u.aktivco_actif}`:''})" style="padding:4px 12px;background:#2d3748;border:none;border-radius:6px;color:#e2e8f0;cursor:pointer;font-size:.8rem;">
+                <i class="ti ti-edit"></i> ${u.role_aktivco ? 'Modifier' : 'Accorder'}
+              </button>
+              ${u.role_aktivco && u.aktivco_actif == 1 ? `
+              <button onclick="revokeAkAcces(${u.id},'${u.nom.replace(/'/g,"\\'")}')" style="margin-left:4px;padding:4px 10px;background:none;border:1px solid #7f1d1d;border-radius:6px;color:#ef4444;cursor:pointer;font-size:.8rem;">
+                <i class="ti ti-ban"></i> Révoquer
+              </button>` : ''}
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+function openAkModal(uid, nom, role='initiateur', actif=1) {
+  document.getElementById('ak-uid').value = uid;
+  document.getElementById('ak-nom').value = nom;
+  document.getElementById('ak-role').value = role;
+  document.getElementById('ak-actif').value = actif;
+  document.getElementById('ak-modal-title').textContent = role ? `Modifier l'accès — ${nom}` : `Accorder l'accès — ${nom}`;
+  document.getElementById('ak-modal-msg').style.display = 'none';
+  document.getElementById('ak-modal-overlay').style.display = 'flex';
+}
+function closeAkModal() { document.getElementById('ak-modal-overlay').style.display = 'none'; }
+document.getElementById('ak-modal-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeAkModal(); });
+
+async function saveAkAcces() {
+  const uid   = parseInt(document.getElementById('ak-uid').value);
+  const role  = document.getElementById('ak-role').value;
+  const actif = parseInt(document.getElementById('ak-actif').value);
+  const msg   = document.getElementById('ak-modal-msg');
+  try {
+    const r = await fetch(`${API}/api/admin/aktivco-acces`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ utilisateur_id: uid, role, actif })
+    });
+    const d = await r.json();
+    if (!d.ok) { msg.textContent = d.error||'Erreur'; msg.style.cssText = 'display:block;padding:9px 14px;border-radius:7px;font-size:.82rem;margin-bottom:12px;background:#2d1515;color:#fc8181;'; return; }
+    closeAkModal();
+    flashAkSave();
+    loadAkUsers();
+  } catch(e) { msg.textContent = 'Erreur réseau'; msg.style.cssText = 'display:block;padding:9px 14px;border-radius:7px;font-size:.82rem;margin-bottom:12px;background:#2d1515;color:#fc8181;'; }
+}
+
+async function revokeAkAcces(uid, nom) {
+  if (!confirm(`Révoquer l'accès AKTIVCO de ${nom} ?`)) return;
+  await fetch(`${API}/api/admin/aktivco-acces/${uid}`, {
+    method: 'DELETE',
+    headers: { 'Authorization': `Bearer ${_token}` }
+  });
+  flashAkSave();
+  loadAkUsers();
+}
+
+function flashAkSave() {
+  const el = document.getElementById('ak-save-ind');
+  el.style.opacity = '1';
+  setTimeout(() => el.style.opacity = '0', 2500);
+}
 </script>
 </body>
 </html>

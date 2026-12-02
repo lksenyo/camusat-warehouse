@@ -1255,10 +1255,16 @@ export default {
       async function getAKSession(req) {
         const tok = getToken(req);
         if (!tok) return null;
-        const r = await env.DB.prepare(
+        // 1. Chercher d'abord dans aktivco_utilisateurs (utilisateurs AKTIVCO standalone)
+        let r = await env.DB.prepare(
           "SELECT u.id,u.nom,u.email,u.role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
         ).bind(tok).first();
-        return r;
+        if (r) return r;
+        // 2. Sinon chercher dans utilisateurs CAMUSAT avec accès AKTIVCO
+        r = await env.DB.prepare(
+          "SELECT u.id,u.nom,u.email,a.role FROM utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1 AND a.actif=1"
+        ).bind(tok).first();
+        return r || null;
       }
 
       // OPTIONS preflight
@@ -1266,7 +1272,73 @@ export default {
         return new Response(null,{status:204,headers:getCORS(request)});
       }
 
-      // ── Auth AKTIVCO ──
+      // ── Accès AKTIVCO depuis session CAMUSAT ──
+      // POST /api/aktivco/access-token — échange token CAMUSAT → token AKTIVCO
+      if (path === "/api/aktivco/access-token" && method === "POST") {
+        const camTok = getToken(request);
+        if (!camTok) return err("Non authentifié.", 401);
+        // Vérifier session CAMUSAT
+        const camUser = await env.DB.prepare(
+          "SELECT u.id,u.nom,u.email,u.role FROM utilisateurs u JOIN sessions s ON s.utilisateur_id=u.id WHERE s.id=? AND s.expire_le>datetime('now') AND u.actif=1"
+        ).bind(camTok).first();
+        if (!camUser) return err("Session CAMUSAT expirée ou invalide.", 401);
+        // Vérifier accès AKTIVCO
+        const acces = await env.DB.prepare(
+          "SELECT role FROM aktivco_acces WHERE utilisateur_id=? AND actif=1"
+        ).bind(camUser.id).first();
+        if (!acces) return err("Vous n'avez pas accès à AKTIVCO. Contactez l'administrateur.", 403);
+        // Générer token AKTIVCO (via aktivco_utilisateurs ou directement dans aktivco_sessions liée au user CAMUSAT)
+        // On stocke dans aktivco_sessions avec user_id = id CAMUSAT (compatible car même DB)
+        const tok = genToken();
+        await env.DB.prepare(
+          "INSERT INTO aktivco_sessions (token, user_id, expires_at) VALUES (?,?,datetime('now','+7 days'))"
+        ).bind(tok, camUser.id).run();
+        return json({ ok: true, token: tok, user: { id: camUser.id, nom: camUser.nom, email: camUser.email, role: acces.role, premier_connexion: 0 } });
+      }
+
+      // GET /api/admin/aktivco-acces — liste utilisateurs CAMUSAT + leur accès AKTIVCO
+      if (path === "/api/admin/aktivco-acces" && method === "GET") {
+        const sess = await getSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const users = await env.DB.prepare(
+          `SELECT u.id, u.nom, u.email, u.role as role_camusat, u.actif,
+                  a.role as role_aktivco, a.actif as aktivco_actif
+           FROM utilisateurs u
+           LEFT JOIN aktivco_acces a ON a.utilisateur_id = u.id
+           WHERE u.actif = 1
+           ORDER BY u.nom`
+        ).all();
+        return json({ ok: true, users: users.results });
+      }
+
+      // POST /api/admin/aktivco-acces — accorder l'accès AKTIVCO
+      if (path === "/api/admin/aktivco-acces" && method === "POST") {
+        const sess = await getSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const { utilisateur_id, role } = await request.json();
+        const validRoles = ["initiateur","validateur_n1","validateur_final","gestionnaire","admin"];
+        if (!utilisateur_id || !validRoles.includes(role)) return err("Paramètres invalides.");
+        await env.DB.prepare(
+          "INSERT INTO aktivco_acces (utilisateur_id, role, actif) VALUES (?,?,1) ON CONFLICT(utilisateur_id) DO UPDATE SET role=excluded.role, actif=1"
+        ).bind(utilisateur_id, role).run();
+        return json({ ok: true });
+      }
+
+      // PUT /api/admin/aktivco-acces/:uid — modifier ou révoquer l'accès
+      if (path.match(/^\/api\/admin\/aktivco-acces\/\d+$/) && (method === "PUT" || method === "DELETE")) {
+        const sess = await getSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const uid = parseInt(path.split("/").pop());
+        if (method === "DELETE") {
+          await env.DB.prepare("UPDATE aktivco_acces SET actif=0 WHERE utilisateur_id=?").bind(uid).run();
+          return json({ ok: true });
+        }
+        const { role, actif } = await request.json();
+        await env.DB.prepare("UPDATE aktivco_acces SET role=?, actif=? WHERE utilisateur_id=?").bind(role, actif, uid).run();
+        return json({ ok: true });
+      }
+
+      // ── Auth AKTIVCO (login direct, pour utilisateurs AKTIVCO standalone) ──
       if (path === "/api/aktivco/login" && method === "POST") {
         const {email, mot_de_passe} = await request.json();
         const u = await env.DB.prepare("SELECT * FROM aktivco_utilisateurs WHERE email=? AND actif=1").bind(email).first();

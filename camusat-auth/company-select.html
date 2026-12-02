@@ -164,15 +164,51 @@ function getRedirect(role) {
   return map[role] || 'mes-demandes.html';
 }
 
-function select(societe) {
+async function select(societe) {
   if (societe === 'aktivco') {
-    window.location.href = 'aktivco-login.html';
+    const token = localStorage.getItem('camusat_token');
+    const card = document.querySelector('.card.aktivco');
+    if (card) card.style.opacity = '0.6';
+    try {
+      const r = await fetch('https://camusat-api.mhamed-skhiri.workers.dev/api/aktivco/access-token', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        if (card) card.style.opacity = '1';
+        showError(d.error || "Accès refusé.");
+        return;
+      }
+      localStorage.setItem('aktivco_token', d.token);
+      localStorage.setItem('aktivco_user', JSON.stringify(d.user));
+      const role = d.user.role;
+      if (role === 'admin') window.location.href = 'aktivco-admin.html';
+      else if (role === 'initiateur') window.location.href = 'aktivco-sortie.html';
+      else window.location.href = 'aktivco-demandes.html';
+    } catch(e) {
+      if (card) card.style.opacity = '1';
+      showError("Erreur réseau.");
+    }
     return;
   }
   localStorage.setItem('camusat_societe', societe);
   const userStr = localStorage.getItem('camusat_user');
   const u = userStr ? JSON.parse(userStr) : {};
   window.location.href = getRedirect(u.role);
+}
+
+function showError(msg) {
+  let el = document.getElementById('select-error');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'select-error';
+    el.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:#7f1d1d;color:#fca5a5;padding:12px 24px;border-radius:10px;font-size:.88rem;font-weight:600;z-index:999;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4000);
 }
 
 function logout() {

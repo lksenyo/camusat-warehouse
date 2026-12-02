@@ -42,6 +42,14 @@ button:hover{opacity:.85}
 const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 const TOKEN = localStorage.getItem("aktivco_token");
 if (!TOKEN) window.location="/aktivco-login.html";
+// Si premier_connexion n'est pas 1, l'utilisateur n'a rien à faire ici
+const _akUser = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
+if (!_akUser.premier_connexion) {
+  const r = _akUser.role;
+  if (r==="admin") window.location="/aktivco-admin.html";
+  else if (r==="initiateur") window.location="/aktivco-sortie.html";
+  else window.location="/aktivco-demandes.html";
+}
 document.getElementById("pwd2").addEventListener("keydown",e=>{ if(e.key==="Enter") change(); });
 async function change(){
   const p1=document.getElementById("pwd1").value;
