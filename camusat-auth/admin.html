@@ -94,6 +94,77 @@ document.getElementById('app').innerHTML = `
         </table>
         <div class="pagination" id="pagination-admin"></div>
       </div>
+
+      <!-- ── RÉFÉRENTIELS ─────────────────────────────── -->
+      <div style="margin-top:28px;">
+        <h2 style="font-size:16px;margin-bottom:14px;">Référentiels</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+
+          <!-- Bases -->
+          <div class="card">
+            <div class="card-head"><h3><i class="ti ti-building"></i> Bases</h3></div>
+            <div class="card-body">
+              <div id="ref-bases-list" style="font-size:13px;margin-bottom:14px;"></div>
+              <div class="form-group">
+                <label class="form-label">Nom de la base <span>*</span></label>
+                <input class="form-input" id="ref-base-nom" placeholder="Ex: Base Ouaga Nord">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Responsable</label>
+                <input class="form-input" id="ref-base-resp" placeholder="Nom du responsable">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Description</label>
+                <input class="form-input" id="ref-base-desc" placeholder="Description optionnelle">
+              </div>
+            </div>
+            <div class="form-footer">
+              <button class="btn btn-blue btn-sm" onclick="addBase()"><i class="ti ti-plus"></i> Ajouter</button>
+            </div>
+          </div>
+
+          <!-- Sites -->
+          <div class="card">
+            <div class="card-head"><h3><i class="ti ti-map-pin"></i> Sites</h3></div>
+            <div class="card-body">
+              <div id="ref-sites-list" style="font-size:13px;margin-bottom:14px;"></div>
+              <div class="form-group">
+                <label class="form-label">Base <span>*</span></label>
+                <select class="form-select" id="ref-site-base">
+                  <option value="">— Sélectionner une base —</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Nom du site <span>*</span></label>
+                <input class="form-input" id="ref-site-nom" placeholder="Ex: Site Tanghin">
+              </div>
+            </div>
+            <div class="form-footer">
+              <button class="btn btn-blue btn-sm" onclick="addSite()"><i class="ti ti-plus"></i> Ajouter</button>
+            </div>
+          </div>
+
+          <!-- Bénéficiaires (techniciens) -->
+          <div class="card">
+            <div class="card-head"><h3><i class="ti ti-user-check"></i> Bénéficiaires</h3></div>
+            <div class="card-body">
+              <div id="ref-tech-list" style="font-size:13px;margin-bottom:14px;"></div>
+              <div class="form-group">
+                <label class="form-label">Nom complet <span>*</span></label>
+                <input class="form-input" id="ref-tech-nom" placeholder="Ex: Oumar Traoré">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Rôle / Fonction</label>
+                <input class="form-input" id="ref-tech-role" placeholder="Ex: Technicien FME">
+              </div>
+            </div>
+            <div class="form-footer">
+              <button class="btn btn-blue btn-sm" onclick="addTech()"><i class="ti ti-plus"></i> Ajouter</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
     </main>
   </div>
 `;
@@ -399,7 +470,150 @@ function logout() {
   window.location.href = 'login.html';
 }
 
-loadUsers();
+// ── Référentiels ──────────────────────────────────────
+let refBases = [], refSites = [], refTechs = [];
+
+async function loadRefs() {
+  try {
+    const headers = { Authorization: `Bearer ${_token}` };
+    const [rB, rS, rT] = await Promise.all([
+      fetch(`${API}/api/bases`, { headers }),
+      fetch(`${API}/api/sites`, { headers }),
+      fetch(`${API}/api/techniciens`, { headers })
+    ]);
+    const dB = await rB.json(); const dS = await rS.json(); const dT = await rT.json();
+    if (dB.ok) { refBases = dB.bases; renderRefBases(); populateSiteBaseSelect(); }
+    if (dS.ok) { refSites = dS.sites; renderRefSites(); }
+    if (dT.ok) { refTechs = dT.techniciens; renderRefTechs(); }
+  } catch(e) { console.error('loadRefs', e); }
+}
+
+function renderRefBases() {
+  const el = document.getElementById('ref-bases-list');
+  if (!refBases.length) { el.innerHTML = '<div style="color:var(--text-muted)">Aucune base</div>'; return; }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">' +
+    refBases.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
+      <span>${b.nom}${b.responsable?' <span style="color:var(--text-muted);font-size:11px;">· '+b.responsable+'</span>':''}</span>
+      <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteBase('${b.id}','${b.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
+    </div>`).join('') + '</div>';
+}
+
+function renderRefSites() {
+  const el = document.getElementById('ref-sites-list');
+  if (!refSites.length) { el.innerHTML = '<div style="color:var(--text-muted)">Aucun site</div>'; return; }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">' +
+    refSites.map(s => {
+      const baseNom = refBases.find(b => b.id === s.base_id)?.nom || s.base_id;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
+        <span>${s.nom} <span style="color:var(--text-muted);font-size:11px;">· ${baseNom}</span></span>
+        <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteSite('${s.id}','${s.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
+      </div>`;
+    }).join('') + '</div>';
+}
+
+function renderRefTechs() {
+  const el = document.getElementById('ref-tech-list');
+  if (!refTechs.length) { el.innerHTML = '<div style="color:var(--text-muted)">Aucun bénéficiaire</div>'; return; }
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">' +
+    refTechs.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
+      <span>${t.nom}${t.role?' <span style="color:var(--text-muted);font-size:11px;">· '+t.role+'</span>':''}</span>
+      <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteTech('${t.id}','${t.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
+    </div>`).join('') + '</div>';
+}
+
+function populateSiteBaseSelect() {
+  const sel = document.getElementById('ref-site-base');
+  sel.innerHTML = '<option value="">— Sélectionner une base —</option>' +
+    refBases.map(b => `<option value="${b.id}">${b.nom}</option>`).join('');
+}
+
+async function addBase() {
+  const nom  = document.getElementById('ref-base-nom').value.trim();
+  const resp = document.getElementById('ref-base-resp').value.trim();
+  const desc = document.getElementById('ref-base-desc').value.trim();
+  if (!nom) { showToast('Nom de base requis.', 'error'); return; }
+  try {
+    const res  = await fetch(`${API}/api/bases`, { method: 'POST',
+      headers: { 'Content-Type':'application/json', Authorization:`Bearer ${_token}` },
+      body: JSON.stringify({ nom, responsable: resp, description: desc })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Base créée.', 'success');
+      ['ref-base-nom','ref-base-resp','ref-base-desc'].forEach(id => document.getElementById(id).value = '');
+      loadRefs();
+    } else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function deleteBase(id, nom) {
+  if (!confirm(`Supprimer la base "${nom}" ?`)) return;
+  try {
+    const res  = await fetch(`${API}/api/bases/${id}`, { method: 'DELETE', headers: { Authorization:`Bearer ${_token}` } });
+    const data = await res.json();
+    if (data.ok) { showToast('Base supprimée.', 'success'); loadRefs(); }
+    else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function addSite() {
+  const baseId = document.getElementById('ref-site-base').value;
+  const nom    = document.getElementById('ref-site-nom').value.trim();
+  if (!baseId) { showToast('Sélectionnez une base.', 'error'); return; }
+  if (!nom)    { showToast('Nom du site requis.', 'error'); return; }
+  try {
+    const res  = await fetch(`${API}/api/sites`, { method: 'POST',
+      headers: { 'Content-Type':'application/json', Authorization:`Bearer ${_token}` },
+      body: JSON.stringify({ nom, base_id: baseId })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Site créé.', 'success');
+      document.getElementById('ref-site-nom').value = '';
+      loadRefs();
+    } else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function deleteSite(id, nom) {
+  if (!confirm(`Supprimer le site "${nom}" ?`)) return;
+  try {
+    const res  = await fetch(`${API}/api/sites/${id}`, { method: 'DELETE', headers: { Authorization:`Bearer ${_token}` } });
+    const data = await res.json();
+    if (data.ok) { showToast('Site supprimé.', 'success'); loadRefs(); }
+    else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function addTech() {
+  const nom  = document.getElementById('ref-tech-nom').value.trim();
+  const role = document.getElementById('ref-tech-role').value.trim();
+  if (!nom) { showToast('Nom requis.', 'error'); return; }
+  try {
+    const res  = await fetch(`${API}/api/techniciens`, { method: 'POST',
+      headers: { 'Content-Type':'application/json', Authorization:`Bearer ${_token}` },
+      body: JSON.stringify({ nom, role })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Bénéficiaire créé.', 'success');
+      ['ref-tech-nom','ref-tech-role'].forEach(id => document.getElementById(id).value = '');
+      loadRefs();
+    } else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+async function deleteTech(id, nom) {
+  if (!confirm(`Supprimer le bénéficiaire "${nom}" ?`)) return;
+  try {
+    const res  = await fetch(`${API}/api/techniciens/${id}`, { method: 'DELETE', headers: { Authorization:`Bearer ${_token}` } });
+    const data = await res.json();
+    if (data.ok) { showToast('Bénéficiaire supprimé.', 'success'); loadRefs(); }
+    else showToast(data.error || 'Erreur.', 'error');
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
+}
+
+loadUsers(); loadRefs();
 </script>
 </body>
 </html>

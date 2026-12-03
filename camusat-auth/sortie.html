@@ -130,8 +130,9 @@ let allBases         = [];
 let allSites         = [];
 let selectedMats     = [];   // [{id,nom,ref,qte,unite,seuil}]
 let filteredMatsList = [];
-let selectedSites    = [];
 let filteredSitesList = [];
+let selectedSites = []; // legacy (non utilisé - multiselect remplacé par sélecteur par ligne)
+let sortieMode = 'sortie_site'; // 'sortie_site' | 'sortie_base'
 
 document.getElementById('app').innerHTML = `
   ${renderSidebarAuth('sortie')}
@@ -206,29 +207,20 @@ document.getElementById('app').innerHTML = `
               </div>
             </div>
 
-            <!-- SITES multi-select -->
-            <div class="form-group">
-              <label class="form-label">Site / Destination <span>*</span></label>
-              <div class="multiselect-wrap" id="ms-wrap">
-                <div class="multiselect-box" id="ms-box" onclick="toggleDropdown()">
-                  <div class="ms-tags" id="ms-tags"><span class="ms-placeholder">— Sélectionner d'abord une base —</span></div>
-                  <i class="ti ti-chevron-down ms-arrow" id="ms-arrow"></i>
-                </div>
-                <div class="multiselect-dropdown" id="ms-dropdown" style="display:none;">
-                  <div class="ms-search-wrap">
-                    <i class="ti ti-search"></i>
-                    <input class="ms-search" id="ms-search" type="text" placeholder="Rechercher un site…"
-                      oninput="filterSites()" onclick="event.stopPropagation()">
-                  </div>
-                  <div class="ms-list" id="ms-list">
-                    <div class="ms-empty">Sélectionnez d'abord une base</div>
-                  </div>
-                  <div class="ms-footer">
-                    <span id="ms-count">0 site(s) sélectionné(s)</span>
-                    <button class="btn btn-ghost btn-xs" onclick="clearSites(event)">Effacer tout</button>
-                  </div>
-                </div>
+            <!-- TYPE DE SORTIE toggle -->
+            <div class="form-group" id="dest-type-wrap">
+              <label class="form-label">Type de sortie</label>
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <label id="lbl-st-site" style="display:flex;align-items:center;gap:7px;cursor:pointer;padding:9px 14px;border:1px solid var(--blue,#3b82f6);border-radius:8px;flex:1;background:rgba(59,130,246,.08);font-size:13px;font-weight:600;color:var(--blue,#3b82f6);transition:all .2s;">
+                  <input type="radio" name="st" value="sortie_site" checked onchange="onSortieTypeChange('sortie_site')" style="accent-color:var(--blue,#3b82f6)">
+                  <i class="ti ti-map-pin"></i> Vers un site
+                </label>
+                <label id="lbl-st-base" style="display:flex;align-items:center;gap:7px;cursor:pointer;padding:9px 14px;border:1px solid var(--border);border-radius:8px;flex:1;font-size:13px;color:var(--text-muted);transition:all .2s;">
+                  <input type="radio" name="st" value="sortie_base" onchange="onSortieTypeChange('sortie_base')" style="accent-color:var(--blue,#3b82f6)">
+                  <i class="ti ti-building-warehouse"></i> Stock base
+                </label>
               </div>
+              <div class="form-hint" id="st-hint" style="margin-top:5px;">Le matériel est transféré vers un site — choisir le site par matériel dans le panier</div>
             </div>
 
             <div class="form-group">
@@ -283,6 +275,52 @@ document.getElementById('app').innerHTML = `
               <a class="card-link" href="historique.html">Voir tout →</a>
             </div>
             <div id="recent-list"><div class="empty-state" style="padding:20px;"><p>Chargement…</p></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TRANSFERT BASE→BASE (admin & gestionnaire_stock) ── -->
+      <div id="trf-section" style="display:none;margin-top:24px;">
+        <div class="card fade-in">
+          <div class="card-head">
+            <h3><i class="ti ti-arrows-transfer-up"></i> Transfert base → base</h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Transférer du matériel du stock d'une base vers le stock d'une autre base.</p>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Base source <span>*</span></label>
+                <select class="form-select" id="trf-src" onchange="onTrfSrcChange()">
+                  <option value="">— Base source —</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Base destination <span>*</span></label>
+                <select class="form-select" id="trf-dst">
+                  <option value="">— Base destination —</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Matériel <span>*</span></label>
+                <select class="form-select" id="trf-mat">
+                  <option value="">— Sélectionner d'abord une base source —</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Quantité <span>*</span></label>
+                <input class="form-input" type="number" id="trf-qte" min="1" placeholder="Quantité">
+                <div class="form-hint" id="trf-qte-hint"></div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Motif</label>
+              <input class="form-input" id="trf-motif" placeholder="Motif du transfert">
+            </div>
+          </div>
+          <div class="form-footer">
+            <button class="btn btn-blue" onclick="submitTransfert()"><i class="ti ti-arrows-transfer-up"></i> Effectuer le transfert</button>
           </div>
         </div>
       </div>
@@ -367,9 +405,20 @@ function renderBasket() {
   const el = document.getElementById('mat-basket');
   if (!selectedMats.length) { el.style.display = 'none'; return; }
   el.style.display = 'block';
+  const siteOpts = filteredSitesList.length
+    ? filteredSitesList.map(s => `<option value="${s}">${s}</option>`).join('')
+    : '<option value="" disabled>— Choisir une base d\'abord —</option>';
   el.innerHTML = selectedMats.map(m => {
     const sc   = m.qte === 0 ? 'var(--red,#ef4444)' : m.qte <= (m.seuil||2) ? 'var(--orange,#f97316)' : 'var(--success,#10b981)';
     const safe = m.id.toString().replace(/'/g,"\\'");
+    const siteSel = sortieMode === 'sortie_site'
+      ? `<div style="min-width:130px;">
+           <select class="form-select" id="bsite-${m.id}" style="font-size:11px;padding:5px 8px;" onchange="updateRecap()">
+             <option value="">— Site —</option>
+             ${siteOpts}
+           </select>
+         </div>`
+      : `<div style="font-size:11px;color:var(--text-muted);min-width:80px;text-align:center;"><i class="ti ti-building-warehouse"></i><br>Stock base</div>`;
     return `<div class="mat-basket-row" id="brow-${m.id}">
       <div class="mat-basket-info">
         <div class="mat-basket-name">${m.nom}</div>
@@ -380,14 +429,44 @@ function renderBasket() {
           id="bqte-${m.id}" oninput="onBasketQtyChange('${safe}',this)" placeholder="Qté">
         <span class="mat-basket-hint" id="bhint-${m.id}"></span>
       </div>
+      ${siteSel}
       <span class="mat-basket-del" onclick="toggleMat('${safe}')" title="Retirer">×</span>
     </div>`;
   }).join('');
-  // Trigger hint update
   selectedMats.forEach(m => {
     const inp = document.getElementById('bqte-' + m.id);
     if (inp) onBasketQtyChange(m.id, inp);
   });
+}
+
+function onSortieTypeChange(mode) {
+  sortieMode = mode;
+  // Update toggle labels
+  const lSite = document.getElementById('lbl-st-site');
+  const lBase = document.getElementById('lbl-st-base');
+  const hint  = document.getElementById('st-hint');
+  if (mode === 'sortie_site') {
+    lSite.style.border = '1px solid var(--blue,#3b82f6)';
+    lSite.style.background = 'rgba(59,130,246,.08)';
+    lSite.style.color = 'var(--blue,#3b82f6)';
+    lSite.style.fontWeight = '600';
+    lBase.style.border = '1px solid var(--border)';
+    lBase.style.background = '';
+    lBase.style.color = 'var(--text-muted)';
+    lBase.style.fontWeight = '';
+    hint.textContent = 'Le matériel est transféré vers un site — choisir le site par matériel dans le panier';
+  } else {
+    lBase.style.border = '1px solid var(--blue,#3b82f6)';
+    lBase.style.background = 'rgba(59,130,246,.08)';
+    lBase.style.color = 'var(--blue,#3b82f6)';
+    lBase.style.fontWeight = '600';
+    lSite.style.border = '1px solid var(--border)';
+    lSite.style.background = '';
+    lSite.style.color = 'var(--text-muted)';
+    lSite.style.fontWeight = '';
+    hint.textContent = 'Le matériel va en stock de la base — pas de site immédiat';
+  }
+  renderBasket(); updateRecap();
 }
 
 function onBasketQtyChange(id, el) {
@@ -471,11 +550,6 @@ document.addEventListener('click', (e) => {
     document.getElementById('mat-dropdown').style.display = 'none';
     document.getElementById('mat-box').classList.remove('open');
   }
-  const siteWrap = document.getElementById('ms-wrap');
-  if (siteWrap && !siteWrap.contains(e.target)) {
-    document.getElementById('ms-dropdown').style.display = 'none';
-    document.getElementById('ms-box').classList.remove('open');
-  }
 });
 
 // ── Recap ─────────────────────────────────────────────
@@ -489,16 +563,17 @@ function updateRecap() {
   });
   if (!hasQty) { card.style.display = 'none'; return; }
 
-  const dest  = selectedSites.length ? selectedSites.join(', ') : '—';
   const benef = document.getElementById('s-beneficiaire')?.value || '—';
   const motif = document.getElementById('s-motif')?.value || '—';
 
   const rows = selectedMats.map(m => {
-    const inp = document.getElementById('bqte-' + m.id);
-    const qte = inp ? (parseInt(inp.value) || 0) : 0;
+    const inp  = document.getElementById('bqte-' + m.id);
+    const qte  = inp ? (parseInt(inp.value) || 0) : 0;
     if (!qte) return '';
     const restant = (m.qte || 0) - qte;
     const color   = restant <= 0 ? 'var(--red,#ef4444)' : restant <= (m.seuil||2) ? 'var(--orange,#f97316)' : 'var(--success,#10b981)';
+    const siteEl  = document.getElementById('bsite-' + m.id);
+    const siteVal = sortieMode === 'sortie_site' ? (siteEl?.value || '—') : '(stock base)';
     return `<div style="padding:4px 0;border-bottom:1px solid var(--border);">
       <div style="display:flex;justify-content:space-between;gap:8px;">
         <strong style="font-size:12px;">${m.nom}</strong>
@@ -507,6 +582,7 @@ function updateRecap() {
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted)">
         <span>Restant</span><strong style="color:${color}">${restant} ${m.unite||'U'}</strong>
       </div>
+      <div style="font-size:11px;color:var(--text-muted)">→ ${siteVal}</div>
     </div>`;
   }).filter(Boolean).join('');
 
@@ -521,8 +597,8 @@ function updateRecap() {
         <span style="color:var(--text-muted)">Motif</span><span>${motif}</span>
       </div>
       <div style="border-top:1px solid var(--border);padding-top:4px;display:flex;justify-content:space-between;gap:8px;">
-        <span style="color:var(--text-muted)">Sites (${selectedSites.length})</span>
-        <span style="text-align:right;max-width:60%;font-size:11px;">${dest}</span>
+        <span style="color:var(--text-muted)">Type</span>
+        <span style="font-size:11px;">${sortieMode === 'sortie_site' ? 'Vers site(s)' : 'Stock base'}</span>
       </div>
     </div>`;
 }
@@ -539,14 +615,12 @@ function onBaseChange() {
     ? '<option value="">— Sélectionner un technicien —</option>' + filteredTech.map(t => `<option value="${t.nom}">${t.nom}</option>`).join('')
     : '<option value="">— Sélectionner d\'abord une base —</option>';
 
-  selectedSites = [];
   if (baseId) {
     filteredSitesList = allSites.filter(s => s.base_id === baseId).map(s => s.nom);
-    renderTags(); renderSiteList(filteredSitesList);
   } else {
-    setSiteDropdownPlaceholder('— Sélectionner d\'abord une base —');
+    filteredSitesList = [];
   }
-  updateRecap();
+  renderBasket(); updateRecap();
 }
 
 // ── Reset ─────────────────────────────────────────────
@@ -560,10 +634,10 @@ function resetForm() {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   document.getElementById('s-resp').value = '';
-  selectedSites = []; filteredSitesList = [];
-  setSiteDropdownPlaceholder('— Sélectionner d\'abord une base —');
-  document.getElementById('ms-dropdown').style.display = 'none';
-  document.getElementById('ms-box').classList.remove('open');
+  filteredSitesList = [];
+  sortieMode = 'sortie_site';
+  document.querySelectorAll('input[name="st"]').forEach(r => r.value === 'sortie_site' ? (r.checked = true) : (r.checked = false));
+  onSortieTypeChange('sortie_site');
   document.getElementById('recap-card').style.display = 'none';
 }
 
@@ -572,7 +646,7 @@ async function submitSortie() {
   const regionalManager = document.getElementById('s-resp').value.trim();
   const beneficiaire    = document.getElementById('s-beneficiaire').value.trim();
   const base            = document.getElementById('s-base').value;
-  const dest            = selectedSites.join(', ');
+  const dest            = ''; // calculé par item dans la boucle
   const motif           = document.getElementById('s-motif').value;
   const obs             = document.getElementById('s-obs').value.trim();
   const bon             = document.getElementById('s-bon').value.trim();
@@ -581,16 +655,22 @@ async function submitSortie() {
   if (!selectedMats.length)  { showToast('Sélectionnez au moins un matériel.', 'error'); return; }
   if (!base)                 { showToast('Sélectionnez une base.', 'error'); return; }
   if (!beneficiaire)         { showToast('Sélectionnez un bénéficiaire.', 'error'); return; }
-  if (!selectedSites.length) { showToast('Sélectionnez au moins un site de destination.', 'error'); return; }
   if (!motif)                { showToast('Sélectionnez un motif.', 'error'); return; }
 
-  // Gather quantities
+  // Gather quantities + per-item site
   const items = selectedMats.map(m => {
-    const inp = document.getElementById('bqte-' + m.id);
-    return { ...m, qty: parseInt(inp?.value) || 0 };
+    const inp     = document.getElementById('bqte-' + m.id);
+    const siteEl  = document.getElementById('bsite-' + m.id);
+    const site    = sortieMode === 'sortie_site' ? (siteEl?.value || '') : '';
+    return { ...m, qty: parseInt(inp?.value) || 0, site };
   }).filter(item => item.qty > 0);
 
   if (!items.length) { showToast('Renseignez au moins une quantité.', 'error'); return; }
+
+  if (sortieMode === 'sortie_site') {
+    const missingSite = items.find(i => !i.site);
+    if (missingSite) { showToast(`Choisissez un site pour "${missingSite.nom}".`, 'error'); return; }
+  }
 
   for (const item of items) {
     if (item.qty > item.qte) {
@@ -599,7 +679,8 @@ async function submitSortie() {
   }
 
   const summary = items.map(i => `${i.qty}×${i.nom}`).join(', ');
-  if (!confirm(`Confirmer la sortie de : ${summary} vers ${dest || '—'} ?`)) return;
+  const destLabel = sortieMode === 'sortie_site' ? items.map(i => i.site).join(', ') : 'stock base';
+  if (!confirm(`Confirmer la sortie de : ${summary} → ${destLabel} ?`)) return;
 
   const btn = document.getElementById('btn-submit');
   btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Enregistrement…';
@@ -619,7 +700,9 @@ async function submitSortie() {
           regional_manager: regionalManager,
           beneficiaire,
           base_id: base,
-          destination: dest,
+          destination: sortieMode === 'sortie_site' ? item.site : allBases.find(b=>b.id===base)?.nom || base,
+          destination_type: sortieMode,
+          base_destination_id: sortieMode === 'sortie_base' ? base : '',
           motif,
           observations: obs,
           bon: bon || '',
@@ -643,7 +726,7 @@ async function submitSortie() {
     const baseNom = allBases.find(b => b.id === base)?.nom || base;
     showFiche(items, {
       bon, responsable: _user.nom, beneficiaire,
-      baseNom, sites: dest || '—', rm: regionalManager,
+      baseNom, sites: sortieMode === 'sortie_site' ? items.map(i=>i.site).join(', ') : 'Stock base', rm: regionalManager,
       motif, obs
     });
     resetForm(); await loadData();
@@ -671,7 +754,7 @@ async function loadData() {
 
   if (dataMat.ok)   { allMateriels  = dataMat.materiels;  filteredMatsList = [...allMateriels]; }
   if (dataTech.ok)  allTechniciens = dataTech.techniciens;
-  if (dataBases.ok) allBases       = dataBases.bases;
+  if (dataBases.ok) { allBases = dataBases.bases; populateTransfertDropdowns(); }
   if (dataSites.ok) allSites       = dataSites.sites;
 
   // Render material dropdown list
@@ -737,11 +820,8 @@ async function init() {
       onBaseChange();
       if (pSite) {
         const siteNorm = decodeURIComponent(pSite);
-        const match = filteredSitesList.find(s => s === siteNorm);
-        if (match && !selectedSites.includes(match)) {
-          selectedSites.push(match);
-          renderTags(); renderSiteList(filteredSitesList); updateRecap();
-        }
+        // Pré-sélection du site dans le panier après renderBasket
+        renderBasket(); updateRecap();
       }
     }
   }
@@ -874,6 +954,80 @@ async function exportPDF() {
 function closeFiche() {
   document.getElementById('fiche-modal').style.display = 'none';
   window.location.href = 'historique.html';
+}
+
+// ── Transfert base→base ───────────────────────────────
+let allStockBase = []; // stock par base chargé à la demande
+
+function populateTransfertDropdowns() {
+  const isPriv = _user && (_user.role === 'admin' || _user.role === 'gestionnaire_stock');
+  if (!isPriv) return;
+  document.getElementById('trf-section').style.display = 'block';
+  const src = document.getElementById('trf-src');
+  const dst = document.getElementById('trf-dst');
+  const opts = '<option value="">—</option>' + allBases.map(b => `<option value="${b.id}">${b.nom}</option>`).join('');
+  src.innerHTML = opts; dst.innerHTML = opts;
+}
+
+async function onTrfSrcChange() {
+  const baseId = document.getElementById('trf-src').value;
+  const selMat = document.getElementById('trf-mat');
+  document.getElementById('trf-qte-hint').textContent = '';
+  if (!baseId) { selMat.innerHTML = '<option value="">— Sélectionner d\'abord une base source —</option>'; return; }
+  selMat.innerHTML = '<option value="">Chargement…</option>';
+  try {
+    const res  = await fetch(`${API}/api/stock-base?base_id=${baseId}&societe=${getSociete()}`, { headers: { 'Authorization': `Bearer ${_token}` } });
+    const data = await res.json();
+    allStockBase = data.ok ? data.stock : [];
+    if (!allStockBase.length) {
+      selMat.innerHTML = '<option value="">Aucun stock dans cette base</option>';
+    } else {
+      selMat.innerHTML = '<option value="">— Choisir un matériel —</option>' +
+        allStockBase.map(s => `<option value="${s.materiel_id}" data-qte="${s.qte}">${s.materiel_nom} (${s.qte} dispo)</option>`).join('');
+    }
+  } catch(e) { selMat.innerHTML = '<option value="">Erreur chargement</option>'; }
+}
+
+async function submitTransfert() {
+  const srcId   = document.getElementById('trf-src').value;
+  const dstId   = document.getElementById('trf-dst').value;
+  const matId   = document.getElementById('trf-mat').value;
+  const qte     = parseInt(document.getElementById('trf-qte').value) || 0;
+  const motif   = document.getElementById('trf-motif').value.trim();
+
+  if (!srcId)        { showToast('Sélectionnez une base source.', 'error'); return; }
+  if (!dstId)        { showToast('Sélectionnez une base destination.', 'error'); return; }
+  if (srcId === dstId) { showToast('La source et la destination doivent être différentes.', 'error'); return; }
+  if (!matId)        { showToast('Sélectionnez un matériel.', 'error'); return; }
+  if (qte <= 0)      { showToast('Quantité invalide.', 'error'); return; }
+
+  const stock = allStockBase.find(s => s.materiel_id === matId);
+  if (stock && qte > stock.qte) { showToast(`Stock insuffisant (${stock.qte} dispo).`, 'error'); return; }
+
+  const srcNom = allBases.find(b => b.id === srcId)?.nom || srcId;
+  const dstNom = allBases.find(b => b.id === dstId)?.nom || dstId;
+  if (!confirm(`Transférer ${qte} unité(s) de "${stock?.materiel_nom||matId}" de ${srcNom} → ${dstNom} ?`)) return;
+
+  try {
+    const res  = await fetch(`${API}/api/transferts-base`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
+      body: JSON.stringify({ base_src_id: srcId, base_dst_id: dstId, materiel_id: matId, qte, motif, societe: getSociete() })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast(`Transfert effectué : ${qte} vers ${dstNom}.`, 'success');
+      document.getElementById('trf-src').value = '';
+      document.getElementById('trf-dst').value = '';
+      document.getElementById('trf-mat').innerHTML = '<option value="">— Sélectionner d\'abord une base source —</option>';
+      document.getElementById('trf-qte').value = '';
+      document.getElementById('trf-motif').value = '';
+      document.getElementById('trf-qte-hint').textContent = '';
+      allStockBase = [];
+    } else {
+      showToast(data.error || 'Erreur transfert.', 'error');
+    }
+  } catch(e) { showToast('Erreur réseau.', 'error'); }
 }
 
 init();
