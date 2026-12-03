@@ -284,8 +284,8 @@ function renderSidebarAuth(activePage) {
     <div class="sb-section">Principal</div>
     <a class="sb-item ${activePage==='index'?'active':''}" href="index.html"><i class="ti ti-layout-dashboard"></i> Dashboard</a>
     <a class="sb-item ${activePage==='materiels'?'active':''}" href="materiels.html"><i class="ti ti-box"></i> Matériels</a>
-    <a class="sb-item ${activePage==='entree'?'active':''}" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée de stock</a>
-    <a class="sb-item ${activePage==='sortie'?'active':''}" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie de stock</a>
+    ${(!isDemandeur && !isObservateur) ? `<a class="sb-item ${activePage==='entree'?'active':''}" href="entree.html"><i class="ti ti-arrow-down-circle"></i> Entrée de stock</a>` : ''}
+    ${!isObservateur ? `<a class="sb-item ${activePage==='sortie'?'active':''}" href="sortie.html"><i class="ti ti-arrow-up-circle"></i> Sortie de stock</a>` : ''}
     <a class="sb-item ${activePage==='stock-base'?'active':''}" href="stock-base.html"><i class="ti ti-building-store"></i> Stock Base</a>
     <div class="sb-section">Suivi</div>
     <a class="sb-item ${activePage==='historique'?'active':''}" href="historique.html"><i class="ti ti-history"></i> Historique</a>

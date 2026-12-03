@@ -136,6 +136,9 @@
 const _token = localStorage.getItem("camusat_token");
 const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
 if (!_token || !_user) { window.location.href = "login.html"; }
+if (!["admin","gestionnaire_stock"].includes(_user?.role)) {
+  alert("Accès réservé aux gestionnaires de stock."); window.location.href = "index.html";
+}
 
 const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
 let allMateriels          = [];
