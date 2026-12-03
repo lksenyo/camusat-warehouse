@@ -536,6 +536,9 @@ export default {
       try { await env.DB.prepare("ALTER TABLE mouvements ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
       try { await env.DB.prepare("ALTER TABLE mouvements ADD COLUMN regional_manager TEXT DEFAULT ''").run(); } catch(e) {}
       try { await env.DB.prepare("ALTER TABLE demandes_sortie ADD COLUMN societe TEXT NOT NULL DEFAULT 'camusat'").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE demandes_sortie ADD COLUMN destination_type TEXT NOT NULL DEFAULT 'sortie_site'").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE demandes_sortie ADD COLUMN base_destination_id TEXT DEFAULT ''").run(); } catch(e) {}
+      try { await env.DB.prepare("ALTER TABLE bases ADD COLUMN description TEXT DEFAULT ''").run(); } catch(e) {}
       try { await env.DB.prepare(`CREATE TABLE IF NOT EXISTS stock_base (
         id TEXT PRIMARY KEY, base_id TEXT NOT NULL, materiel_id TEXT NOT NULL,
         materiel_nom TEXT, unite TEXT DEFAULT 'U', qte INTEGER DEFAULT 0,
@@ -769,6 +772,30 @@ export default {
         return json({ ok: true, bases: res.results });
       }
 
+      // ── POST /api/bases (admin) ───────────────────────
+      if (path === "/api/bases" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (session.role !== "admin") return err("Réservé aux administrateurs.", 403);
+        const { nom, description } = await request.json();
+        if (!nom?.trim()) return err("Nom de base requis.");
+        const existing = await env.DB.prepare("SELECT id FROM bases WHERE LOWER(nom)=LOWER(?)").bind(nom.trim()).first();
+        if (existing) return err("Une base avec ce nom existe déjà.");
+        const id = "base_" + Date.now().toString(36);
+        await env.DB.prepare("INSERT INTO bases (id, nom, description) VALUES (?, ?, ?)").bind(id, nom.trim(), description||"").run();
+        return json({ ok: true, id, message: "Base créée avec succès." });
+      }
+
+      // ── DELETE /api/bases/:id (admin) ─────────────────
+      if (path.match(/^\/api\/bases\/[^/]+$/) && method === "DELETE") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (session.role !== "admin") return err("Réservé aux administrateurs.", 403);
+        const baseId = path.split("/").pop();
+        await env.DB.prepare("DELETE FROM bases WHERE id=?").bind(baseId).run();
+        return json({ ok: true, message: "Base supprimée." });
+      }
+
       // ── GET /api/sites ───────────────────────────────
       if (path === "/api/sites" && method === "GET") {
         const session = await getSession(getToken(request));
@@ -781,6 +808,99 @@ export default {
         q += " ORDER BY s.nom";
         const res = await env.DB.prepare(q).bind(...params).all();
         return json({ ok: true, sites: res.results });
+      }
+
+      // ── POST /api/sites (admin) ───────────────────────
+      if (path === "/api/sites" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (session.role !== "admin") return err("Réservé aux administrateurs.", 403);
+        const { nom, base_id } = await request.json();
+        if (!nom?.trim()) return err("Nom du site requis.");
+        if (!base_id)    return err("Base requise.");
+        const base = await env.DB.prepare("SELECT id FROM bases WHERE id=?").bind(base_id).first();
+        if (!base) return err("Base introuvable.");
+        const existing = await env.DB.prepare("SELECT id FROM sites WHERE LOWER(nom)=LOWER(?) AND base_id=?").bind(nom.trim(), base_id).first();
+        if (existing) return err("Un site avec ce nom existe déjà dans cette base.");
+        const id = "site_" + Date.now().toString(36);
+        await env.DB.prepare("INSERT INTO sites (id, nom, base_id) VALUES (?, ?, ?)").bind(id, nom.trim(), base_id).run();
+        return json({ ok: true, id, message: "Site créé avec succès." });
+      }
+
+      // ── DELETE /api/sites/:id (admin) ────────────────
+      if (path.match(/^\/api\/sites\/[^/]+$/) && method === "DELETE") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (session.role !== "admin") return err("Réservé aux administrateurs.", 403);
+        const siteId = path.split("/").pop();
+        await env.DB.prepare("DELETE FROM sites WHERE id=?").bind(siteId).run();
+        return json({ ok: true, message: "Site supprimé." });
+      }
+
+      // ── POST /api/transferts-base ─────────────────────
+      // Transfert de matériel d'un stock base vers un autre stock base
+      if (path === "/api/transferts-base" && method === "POST") {
+        const session = await getSession(getToken(request));
+        if (!session) return err("Non authentifié.", 401);
+        if (!["admin","gestionnaire_stock"].includes(session.role)) return err("Droits insuffisants.", 403);
+        const { materiel_id, qte, base_source_id, base_destination_id, motif, observations } = await request.json();
+        const qteNum = parseInt(qte);
+        if (!materiel_id || !base_source_id || !base_destination_id) return err("Champs obligatoires manquants.");
+        if (!qteNum || qteNum <= 0) return err("Quantité invalide.");
+        if (base_source_id === base_destination_id) return err("Source et destination identiques.");
+
+        // Vérifier stock source
+        const stockSrc = await env.DB.prepare(
+          "SELECT * FROM stock_base WHERE base_id=? AND materiel_id=?"
+        ).bind(base_source_id, materiel_id).first();
+        if (!stockSrc || stockSrc.qte < qteNum) {
+          return err(`Stock insuffisant dans la base source (${stockSrc?.qte||0} disponibles).`);
+        }
+        const mat = await env.DB.prepare("SELECT * FROM materiels WHERE id=?").bind(materiel_id).first();
+        if (!mat) return err("Matériel introuvable.");
+
+        const baseSrc  = await env.DB.prepare("SELECT nom FROM bases WHERE id=?").bind(base_source_id).first();
+        const baseDest = await env.DB.prepare("SELECT nom FROM bases WHERE id=?").bind(base_destination_id).first();
+        if (!baseSrc || !baseDest) return err("Base introuvable.");
+
+        const ref = `TRF-${Date.now().toString(36).toUpperCase()}`;
+        const socTrf = url.searchParams.get("societe") || "camusat";
+        const stmts = [];
+
+        // Décrémenter stock source
+        stmts.push(env.DB.prepare(
+          "UPDATE stock_base SET qte=qte-?, updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+        ).bind(qteNum, base_source_id, materiel_id));
+
+        // Incrémenter ou créer stock destination
+        const stockDest = await env.DB.prepare(
+          "SELECT id FROM stock_base WHERE base_id=? AND materiel_id=?"
+        ).bind(base_destination_id, materiel_id).first();
+        if (stockDest) {
+          stmts.push(env.DB.prepare(
+            "UPDATE stock_base SET qte=qte+?, updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+          ).bind(qteNum, base_destination_id, materiel_id));
+        } else {
+          const sbId = crypto.randomUUID();
+          stmts.push(env.DB.prepare(
+            "INSERT INTO stock_base (id,base_id,materiel_id,materiel_nom,unite,qte,updated_at,societe) VALUES(?,?,?,?,?,?,datetime('now'),?)"
+          ).bind(sbId, base_destination_id, materiel_id, mat.nom, mat.unite||"U", qteNum, socTrf));
+        }
+
+        // Enregistrer deux mouvements (sortie base src, entrée base dest)
+        stmts.push(env.DB.prepare(
+          `INSERT INTO mouvements (ref,type,date,materiel_id,materiel_nom,qte,responsable,base_id,destination,motif,observations,statut,societe)
+           VALUES (?,?,datetime('now'),?,?,?,?,?,?,?,?,?,?)`
+        ).bind(ref+"-S","transfert_sortie",materiel_id,mat.nom,qteNum,session.nom,
+               base_source_id, baseDest.nom, motif||"Transfert entre bases", observations||"","valide",socTrf));
+        stmts.push(env.DB.prepare(
+          `INSERT INTO mouvements (ref,type,date,materiel_id,materiel_nom,qte,responsable,base_id,destination,motif,observations,statut,societe)
+           VALUES (?,?,datetime('now'),?,?,?,?,?,?,?,?,?,?)`
+        ).bind(ref+"-E","transfert_entree",materiel_id,mat.nom,qteNum,session.nom,
+               base_destination_id, baseSrc.nom, motif||"Transfert entre bases", observations||"","valide",socTrf));
+
+        await env.DB.batch(stmts);
+        return json({ ok: true, ref, message: `Transfert de ${qteNum} ${mat.unite||"U"} "${mat.nom}" : ${baseSrc.nom} → ${baseDest.nom}.` });
       }
 
       // ── GET /api/techniciens ─────────────────────────
@@ -1092,12 +1212,17 @@ export default {
         const peutDemandar = DEMANDEURS.includes(session.role) || session.est_demandeur === 1 || hasPerm(session, "demandes");
         if (!peutDemandar) return err("Vous n'avez pas le droit de créer des demandes.", 403);
         const bodyD = await request.json();
-        const { materiel_id, materiel_nom, unite, quantite, destination, beneficiaire, motif } = bodyD;
-        if (!materiel_id || !materiel_nom || !quantite || !destination) return err("Champs manquants.");
+        const { materiel_id, materiel_nom, unite, quantite, destination, beneficiaire, motif,
+                destination_type, base_destination_id } = bodyD;
+        const destType = destination_type || "sortie_site";
+        // Pour sortie_site la destination est requise; pour sortie_base, destination = nom de la base
+        if (!materiel_id || !materiel_nom || !quantite) return err("Champs manquants.");
+        if (destType === "sortie_site" && !destination) return err("Destination (site) requise.");
+        if (destType === "sortie_base" && !destination) return err("Base de destination requise.");
         const societeD = bodyD.societe || url.searchParams.get("societe") || "camusat";
         const result = await env.DB.prepare(
-          "INSERT INTO demandes_sortie (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe) VALUES (?,?,?,?,?,?,?,?,?)"
-        ).bind(materiel_id, materiel_nom, unite||"unité", quantite, session.uid, destination, beneficiaire||"", motif||"", societeD).run();
+          "INSERT INTO demandes_sortie (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe, destination_type, base_destination_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(materiel_id, materiel_nom, unite||"unité", quantite, session.uid, destination||"", beneficiaire||"", motif||"", societeD, destType, base_destination_id||"").run();
         const demandeId = result.meta.last_row_id;
         const demande   = { id: demandeId, materiel_nom, unite, quantite, destination, beneficiaire, motif };
         const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE email='eouedraogo@camusat.com' AND actif=1 LIMIT 1").first();
@@ -1140,7 +1265,8 @@ export default {
         if (!demande) return err("Demande introuvable.", 404);
         const demandeur = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id=?").bind(demande.demandeur_id).first();
 
-        if (VALIDEURS_N1.includes(session.role) && demande.statut === "en_attente_n1") {
+        const isS1 = VALIDEURS_N1.includes(session.role) || session.email === "eouedraogo@camusat.com";
+        if (isS1 && demande.statut === "en_attente_n1") {
           if (action === "rejeter") {
             await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n1_id=?, valide_n1_le=datetime("now"), motif_rejet=? WHERE id=?').bind("rejete", session.uid, motif_rejet||"", id).run();
             await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S1", motif_rejet));
