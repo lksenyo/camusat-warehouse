@@ -761,12 +761,15 @@ function showToast(msg, ok){
 init();
 </script>
 <script src="/js/aktivco-sidebar.js" data-page="sortie"></script>
+
 <script>
-function onChangeBeneficiaireType(type) {
+// Gestion dynamique du champ bénéficiaire (Superviseur ou Sous-traitant)
+function onChangeBeneficiaireType(typeVal) {
   const container = document.getElementById('beneficiaire-container') || document.getElementById('beneficiaire-input-wrap');
   if(!container) return;
-  if(type === 'Superviseur') {
-    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+  
+  if(typeVal === 'Superviseur') {
+    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">
       <option value="">— Sélectionner le superviseur —</option>
       <option value="MINOUGOU Franck">MINOUGOU Franck</option>
       <option value="OUEDRAOGO François">OUEDRAOGO François</option>
@@ -774,8 +777,8 @@ function onChangeBeneficiaireType(type) {
       <option value="SOW Papi">SOW Papi</option>
       <option value="SAWADOGO Honoré">SAWADOGO Honoré</option>
     </select>;
-  } else if(type === 'Sous-traitant') {
-    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+  } else if(typeVal === 'Sous-traitant') {
+    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">
       <option value="">— Sélectionner le sous-traitant —</option>
       <option value="DIESP">DIESP</option>
       <option value="XITECH">XITECH</option>
@@ -783,6 +786,8 @@ function onChangeBeneficiaireType(type) {
       <option value="ORLAND TELECOM">ORLAND TELECOM</option>
       <option value="ALIKO">ALIKO</option>
     </select>;
+  } else {
+    container.innerHTML = <input type="text" id="beneficiaire" placeholder="Nom du bénéficiaire" class="form-control" style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">;
   }
 }
 </script>
