@@ -1709,7 +1709,46 @@ export default {
         return json({ ok: true, techniciens: res.results });
       }
 
-            if (path === "/api/aktivco/soustitrants" && method === "GET") {
+            
+      // ── GET /api/aktivco/bases (liste des Bases CAMUSAT) ──
+      if (path === "/api/aktivco/bases" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const res = await env.DB.prepare("SELECT id, nom, description FROM bases ORDER BY nom").all();
+        return json({ ok: true, bases: res.results });
+      }
+
+      // ── GET /api/aktivco/sites (filtrable par base_id) ──
+      if (path === "/api/aktivco/sites" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const urlS = new URL(request.url);
+        const base_id = urlS.searchParams.get("base_id") || urlS.searchParams.get("base");
+        let q = "SELECT s.id, s.nom, s.base_id, b.nom AS base_nom FROM sites s LEFT JOIN bases b ON s.base_id = b.id WHERE 1=1";
+        const params = [];
+        if (base_id) { q += " AND s.base_id = ?"; params.push(base_id); }
+        q += " ORDER BY s.nom";
+        const res = await env.DB.prepare(q).bind(...params).all();
+        return json({ ok: true, sites: res.results });
+      }
+
+      // ── POST /api/aktivco/sites (création rattachée à une BASE) ──
+      if (path === "/api/aktivco/sites" && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const { nom, base_id } = await request.json();
+        if (!nom?.trim()) return err("Nom du site requis.", 400);
+        if (!base_id) return err("Base requise.", 400);
+        const base = await env.DB.prepare("SELECT id, nom FROM bases WHERE id = ?").bind(base_id).first();
+        if (!base) return err("Base introuvable.", 404);
+        const existing = await env.DB.prepare("SELECT id FROM sites WHERE LOWER(nom) = LOWER(?) AND base_id = ?").bind(nom.trim(), base_id).first();
+        if (existing) return err("Ce site existe déjà dans cette base.", 409);
+        const id = "site_" + Date.now().toString(36);
+        await env.DB.prepare("INSERT INTO sites (id, nom, base_id) VALUES (?, ?, ?)").bind(id, nom.trim(), base_id).run();
+        return json({ ok: true, id, base_nom: base.nom });
+      }
+
+      if (path === "/api/aktivco/soustitrants" && method === "GET") {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);
         const res = await env.DB.prepare("SELECT id, nom FROM aktivco_soustitrants ORDER BY nom").all();
