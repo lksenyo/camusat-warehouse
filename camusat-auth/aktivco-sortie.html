@@ -824,8 +824,26 @@ function showToast(msg, ok){
 }
 
 init();
+function onSiteSelectChange() {
+  const sel = document.getElementById("site_select");
+  const inp = document.getElementById("site_manuel_input");
+  if (sel && sel.value === "__NEW__") {
+    if (inp) { inp.style.display = "block"; inp.focus(); }
+  } else {
+    if (inp) { inp.style.display = "none"; inp.value = ""; }
+  }
+}
 </script>
-<script src="/js/aktivco-sidebar.js" data-page="sortie"></script>
+<script src="/js/aktivco-sidebar.js" data-page="sortie">function onSiteSelectChange() {
+  const sel = document.getElementById("site_select");
+  const inp = document.getElementById("site_manuel_input");
+  if (sel && sel.value === "__NEW__") {
+    if (inp) { inp.style.display = "block"; inp.focus(); }
+  } else {
+    if (inp) { inp.style.display = "none"; inp.value = ""; }
+  }
+}
+</script>
 
 
 </body>
