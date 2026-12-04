@@ -140,7 +140,7 @@
         <a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>
       ` : ''}
       <div class="ak-sb-sec">Espace</div>
-      <a class="ak-sb-item" href="/company-select.html">${icons.switchCo}<span>Changer de société</span></a>
+      <a class="ak-sb-item" href="/company-select.html">${icons.switchCo}<span>Changer de Compte Stock</span></a>
     </nav>
     <div class="ak-sb-foot">
       <div class="ak-sb-user">
