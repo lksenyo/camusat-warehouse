@@ -344,11 +344,18 @@ tbody tr:hover td{background:var(--surface2)}
             <option value="">— Sélectionner une base —</option>
           </select>
         </div>
+                <div class="fg">
+          <label>Base Camusat *</label>
+          <select id="base_select" onchange="onBaseChange()">
+            <option value="">— Sélectionner une base —</option>
+          </select>
+        </div>
         <div class="fg">
           <label>Site *</label>
-          <select id="site_select">
+          <select id="site_select" onchange="onSiteSelectChange()">
             <option value="">— Sélectionner d'abord une base —</option>
           </select>
+          <input id="site_manuel_input" type="text" placeholder="Ex: SITE_NOUVEAU_001" style="display:none;margin-top:6px;" class="form-control">
         </div>
         <div class="fg" style="grid-column:span 2">
           <label>Bénéficiaire *</label>
