@@ -1,0 +1,1 @@
+ALTER TABLE aktivco_articles_lots ADD COLUMN qte REAL NOT NULL DEFAULT 0;

@@ -1602,18 +1602,59 @@ export default {
       if (path === "/api/aktivco/articles" && method === "GET") {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);
-        const url = new URL(request.url);
-        const lot = url.searchParams.get("lot");
-        let rows;
+        const reqUrl = new URL(request.url);
+        const lot = reqUrl.searchParams.get("lot");
         if (lot) {
-          rows = await env.DB.prepare(
-            "SELECT a.id,a.code_escm,a.libelle,a.article,a.sous_article,a.unite FROM aktivco_articles a JOIN aktivco_articles_lots l ON l.article_id=a.id WHERE l.lot=? ORDER BY a.article,a.id"
+          const rows = await env.DB.prepare(
+            "SELECT a.id,a.code_escm,a.libelle,a.article,a.sous_article,a.unite,l.lot,COALESCE(l.qte,0) AS qte FROM aktivco_articles a JOIN aktivco_articles_lots l ON l.article_id=a.id WHERE l.lot=? ORDER BY a.article,a.id"
           ).bind(lot).all();
-        } else {
-          rows = await env.DB.prepare("SELECT id,code_escm,libelle,article,sous_article,unite FROM aktivco_articles ORDER BY article,id").all();
+          return json({ ok: true, articles: rows.results });
         }
-        return json({ ok: true, articles: rows.results });
+        const [artsRes, lotsRes] = await Promise.all([
+          env.DB.prepare("SELECT id,code_escm,libelle,article,sous_article,unite FROM aktivco_articles ORDER BY article,id").all(),
+          env.DB.prepare("SELECT article_id,lot,COALESCE(qte,0) AS qte FROM aktivco_articles_lots").all()
+        ]);
+        const lotMap = {};
+        for (const r of (lotsRes.results || [])) {
+          if (!lotMap[r.article_id]) lotMap[r.article_id] = {};
+          lotMap[r.article_id][r.lot] = Number(r.qte) || 0;
+        }
+        const articles = (artsRes.results || []).map(a => {
+          const ls = lotMap[a.id] || {};
+          const lots = Object.keys(ls);
+          const qte_total = Object.values(ls).reduce((s, v) => s + v, 0);
+          return { ...a, lots, lots_stock: ls, qte_total };
+        });
+        return json({ ok: true, articles });
       }
+
+      if (path === "/api/aktivco/articles/stock" && method === "PUT") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        if (!["admin", "gestionnaire"].includes(sess.role)) {
+          return err("Accès réservé à l'administrateur ou au gestionnaire de stock.", 403);
+        }
+        const body = await request.json();
+        const updates = Array.isArray(body.items)
+          ? body.items
+          : [{ article_id: body.article_id, lot: body.lot, qte: body.qte }];
+        const validLots = ["OG", "R", "EE", "U", "S"];
+        const stmts = [];
+        for (const u of updates) {
+          const q = Number(u.qte);
+          if (!u.article_id || !validLots.includes(u.lot) || Number.isNaN(q) || q < 0) {
+            return err("Données de stock invalides (article_id, lot et qte >= 0 requis).");
+          }
+          stmts.push(
+            env.DB.prepare(
+              "INSERT INTO aktivco_articles_lots (article_id, lot, qte) VALUES (?, ?, ?) ON CONFLICT(article_id, lot) DO UPDATE SET qte = excluded.qte"
+            ).bind(u.article_id, u.lot, q)
+          );
+        }
+        if (stmts.length) await env.DB.batch(stmts);
+        return json({ ok: true, updated: stmts.length });
+      }
+
 
       // ── Typologies AKTIVCO ──
       if (path === "/api/aktivco/typologies" && method === "GET") {
