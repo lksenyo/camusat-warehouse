@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKTIVCO — Import Stock par Lot</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+:root{
+  --bg:#121417; --surface:#1a1e23; --border:#2a313c;
+  --text:#e2e8f0; --muted:#8c9ba5; --accent:#f58220; --r:10px; --rs:7px;
+}
+[data-theme="light"]{
+  --bg:#f8fafc; --surface:#ffffff; --border:#e2e8f0;
+  --text:#0f172a; --muted:#64748b; --accent:#f58220;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);height:56px;
+  padding:0 24px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:10;
+}
+.topbar-left { display:flex; align-items:center; gap:12px; }
+.logo-img { height:26px; border-radius:4px; }
+.main{max-width:800px;margin:36px auto;padding:0 20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+h2{font-size:1.15rem;margin-bottom:12px;color:var(--accent);display:flex;align-items:center;gap:8px}
+p{color:var(--muted);font-size:0.85rem;margin-bottom:16px;line-height:1.5}
+textarea{
+  width:100%;height:200px;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);padding:14px;font-family:monospace;
+  font-size:0.85rem;outline:none;margin-bottom:18px;resize:vertical;
+}
+textarea:focus{border-color:var(--accent)}
+.btn{
+  padding:11px 20px;background:var(--accent);color:#fff;border:none;
+  border-radius:var(--rs);font-weight:700;cursor:pointer;width:100%;
+  transition:opacity .15s;
+}
+.btn:hover{opacity:.9}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <img src="/img/logo-aktivco.png" alt="AKTIVCO" class="logo-img">
+    <span style="font-weight:600; font-size:0.9rem; border-left:1px solid var(--border); padding-left:12px;">Import de Stock par Lot</span>
+  </div>
+</header>
+
+<div class="main">
+  <div class="card">
+    <h2><i class="ti ti-file-import"></i> Import Massif par Lot</h2>
+    <p>Collez vos données ci-dessous au format JSON structuré pour mettre à jour ou initialiser les quantités par lot (OG, R, EE, U, S) en un clic :</p>
+    <textarea id="import-data" placeholder='[&#10;  {"article_id": "A1-PV1-001", "lot": "OG", "qte": 45},&#10;  {"article_id": "A1-PV1-003", "lot": "R", "qte": 12}&#10;]'></textarea>
+    <button class="btn" onclick="executerImport()">Lancer l'importation</button>
+  </div>
+</div>
+
+<script>
+const API = "https://camusat-api.mhamed-skhiri.workers.dev";
+const TOKEN = localStorage.getItem("aktivco_token") || "";
+if(!TOKEN) window.location = "/aktivco-login.html";
+
+async function executerImport(){
+  let items;
+  try {
+    items = JSON.parse(document.getElementById("import-data").value);
+  } catch(e) {
+    alert("Format JSON invalide. Veuillez vérifier la syntaxe.");
+    return;
+  }
+  if(!Array.isArray(items) || !items.length){ alert("Aucun élément à importer."); return; }
+
+  const btn = document.querySelector(".btn");
+  btn.disabled = true; btn.textContent = "Importation en cours...";
+  try {
+    const res = await fetch(`${API}/api/aktivco/articles/stock`, {
+      method: "PUT",
+      headers: {"Authorization":"Bearer "+TOKEN, "Content-Type":"application/json"},
+      body: JSON.stringify({ items })
+    });
+    const data = await res.json();
+    if(data.ok){
+      alert(`Import réussi : ${data.updated} mise(s) à jour de stock enregistrée(s).`);
+      window.location = "/aktivco-materiels.html";
+    } else {
+      alert("Erreur: " + (data.error || "Échec import"));
+    }
+  } catch(err) {
+    alert("Erreur réseau.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Lancer l'importation";
+  }
+}
+</script>
+<script src="/js/aktivco-sidebar.js" data-page="import"></script>
+</body>
+</html>
