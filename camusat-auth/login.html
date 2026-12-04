@@ -7,32 +7,38 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <link rel="stylesheet" href="css/style.css">
 <style>
-.particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.particle  { position: absolute; width: 2px; height: 2px; background: rgba(255,255,255,.25); border-radius: 50%; animation: float linear infinite; }
-@keyframes float { 0%{transform:translateY(100vh) rotate(0deg);opacity:0} 10%{opacity:1} 90%{opacity:.4} 100%{transform:translateY(-100px) rotate(720deg);opacity:0} }
-.login-grid { display: grid; grid-template-columns: 1fr 420px; gap: 0; min-height: 100vh; width: 100%; position: relative; z-index: 1; max-width: 900px; margin: auto; }
+body, .login-page { background: #f1f5f9 !important; color: #0f172a !important; }
+.particles { display: none !important; }
+.login-grid { display: grid; grid-template-columns: 1fr 420px; gap: 0; min-height: 100vh; width: 100%; position: relative; z-index: 1; max-width: 960px; margin: auto; }
 .login-left { display: flex; flex-direction: column; justify-content: center; padding: 40px 50px; }
-.login-left-logo { margin-bottom: 40px; }
-.login-left-logo img { height: 52px;  }
-.login-tagline { font-size: 36px; font-weight: 800; color: white; line-height: 1.2; margin-bottom: 16px; letter-spacing: -.5px; }
-.login-tagline span { color: var(--red); }
-.login-desc { font-size: 14px; color: rgba(255,255,255,.45); line-height: 1.7; max-width: 340px; }
-.login-features { margin-top: 36px; display: flex; flex-direction: column; gap: 14px; }
+.login-left-logo { margin-bottom: 32px; }
+.login-left-logo img { height: 54px; }
+.login-tagline { font-size: 36px; font-weight: 800; color: #003366; line-height: 1.2; margin-bottom: 16px; letter-spacing: -.5px; }
+.login-tagline span { color: #E31E24; }
+.login-desc { font-size: 14px; color: #475569; line-height: 1.7; max-width: 360px; }
+.login-features { margin-top: 32px; display: flex; flex-direction: column; gap: 14px; }
 .login-feature { display: flex; align-items: center; gap: 12px; }
-.login-feature-icon { width: 36px; height: 36px; border-radius: 9px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.login-feature-icon i { font-size: 17px; color: rgba(255,255,255,.6); }
-.login-feature-text { font-size: 13px; color: rgba(255,255,255,.5); }
-.login-right { display: flex; flex-direction: column; justify-content: center; padding: 40px 0 40px 32px; }
-.lc { background: rgba(0,16,46,.78); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 36px; backdrop-filter: blur(24px); box-shadow: 0 30px 80px rgba(0,0,0,.55); }
-.lc h2  { font-size: 20px; font-weight: 800; color: white; margin-bottom: 5px; }
-.lc .sub { font-size: 13px; color: rgba(255,255,255,.36); margin-bottom: 28px; }
-.lc .form-group { margin-bottom: 14px; }
-.lc-footer { text-align: center; margin-top: 20px; color: rgba(255,255,255,.2); font-size: 11px; }
-.lc-divider { height: 1px; background: rgba(255,255,255,.07); margin: 0 0 20px; }
-.btn-login { width: 100%; justify-content: center; padding: 12px 20px; font-size: 14px; border-radius: 12px; background: linear-gradient(135deg, var(--red), #c01519); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(227,30,36,.35); transition: all .2s; }
-.btn-login:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(227,30,36,.5); }
+.login-feature-icon { width: 36px; height: 36px; border-radius: 9px; background: #ffffff; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 6px rgba(0,0,0,.04); }
+.login-feature-icon i { font-size: 17px; color: #003366; }
+.login-feature-text { font-size: 13px; color: #334155; font-weight: 500; }
+.login-right { display: flex; flex-direction: column; justify-content: center; padding: 40px 20px; }
+.lc { background: #ffffff !important; border: 1px solid #e2e8f0 !important; border-radius: 20px; padding: 36px; box-shadow: 0 20px 50px rgba(15,23,42,.08) !important; }
+.lc h2 { font-size: 22px; font-weight: 800; color: #003366 !important; margin-bottom: 5px; }
+.lc .sub { font-size: 13px; color: #64748b !important; margin-bottom: 24px; }
+.lc .form-label { color: #334155 !important; font-weight: 600; font-size: 12px; }
+.lc .form-group { margin-bottom: 16px; }
+.lc .form-input { background: #f8fafc !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important; }
+.lc .form-input:focus { border-color: #003366 !important; background: #ffffff !important; }
+.lc .login-input-wrap .icon { color: #64748b !important; }
+.lc .toggle-pw { color: #64748b !important; }
+.lc-footer { text-align: center; margin-top: 20px; color: #64748b !important; font-size: 11.5px; }
+.lc-divider { height: 1px; background: #e2e8f0 !important; margin: 0 0 20px; }
+.btn-login { width: 100%; justify-content: center; padding: 12px 20px; font-size: 14px; border-radius: 12px; background: linear-gradient(135deg, #E31E24, #b91c1c); color: white; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: inherit; font-weight: 700; box-shadow: 0 6px 20px rgba(227,30,36,.28); transition: all .2s; }
+.btn-login:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(227,30,36,.4); }
 .btn-login.loading { opacity: .7; cursor: wait; }
-.pw-strength { height: 3px; border-radius: 2px; background: var(--border-input); margin-top: 6px; overflow: hidden; display: none; }
+.forgot-wrap { display: flex; justify-content: flex-end; margin-top: 8px; }
+.forgot-wrap a { font-size: 12.5px; color: #0055aa; font-weight: 600; text-decoration: none; }
+.forgot-wrap a:hover { text-decoration: underline; color: #E31E24; }
 @media (max-width: 768px) { .login-grid { grid-template-columns: 1fr; } .login-left { display: none; } .login-right { padding: 24px; justify-content: center; min-height: 100vh; } }
 </style>
 </head>
@@ -101,6 +107,9 @@
             <button class="toggle-pw" onclick="togglePw()" id="pw-eye" type="button">
               <i class="ti ti-eye"></i>
             </button>
+                    </div>
+          <div class="forgot-wrap">
+            <a href="#" id="forgot-link">Mot de passe oublié ?</a>
           </div>
         </div>
 
@@ -228,17 +237,15 @@ async function login() {
 }
 </script>
 
-    <div style="margin-top:14px;text-align:center;">
-      <a href="#" id="forgot-link" style="font-size:.8rem;color:var(--accent);text-decoration:none;">Mot de passe oublié ?</a>
-    </div>
+    
     <div class="modal-bg" id="forgot-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;padding:16px;">
-      <div class="modal" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:380px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);">
-        <h3 style="font-size:1rem;margin-bottom:6px;color:var(--text);">Réinitialisation du mot de passe</h3>
-        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:14px;">Entrez votre adresse email pour recevoir un lien de réinitialisation.</p>
-        <input type="email" id="forgot-email" placeholder="votre.email@camusat.com" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font-size:0.85rem;margin-bottom:14px;outline:none;">
+      <div class="modal" style="background:#ffffff;border:1px solid #cbd5e1;border-radius:14px;width:100%;max-width:400px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.2);color:#0f172a;">
+        <h3 style="font-size:1rem;margin-bottom:6px;color:#0f172a;">Réinitialisation du mot de passe</h3>
+        <p style="font-size:0.78rem;color:#64748b;margin-bottom:14px;">Entrez votre adresse email pour recevoir un lien de réinitialisation.</p>
+        <input type="email" id="forgot-email" placeholder="votre.email@camusat.com" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#0f172a;font-size:0.85rem;margin-bottom:14px;outline:none;">
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" class="btn" id="forgot-cancel" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;color:var(--text);">Annuler</button>
-          <button type="button" class="btn btn-primary" id="forgot-submit" style="padding:6px 12px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600;">Envoyer</button>
+          <button type="button" class="btn" id="forgot-cancel" style="padding:6px 12px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;color:#0f172a;">Annuler</button>
+          <button type="button" class="btn btn-primary" id="forgot-submit" style="padding:6px 12px;border-radius:6px;border:none;background:#003366;color:#fff;cursor:pointer;font-weight:600;">Envoyer</button>
         </div>
       </div>
     </div>
