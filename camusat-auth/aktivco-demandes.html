@@ -92,7 +92,7 @@ textarea{width:100%;padding:9px;background:#0f1117;border:1px solid #2d3748;bord
     <span id="user-name" style="color:#a0aec0;font-size:.85rem"></span>
     <a href="/aktivco-materiels.html">Matériels</a>
     <a href="/aktivco-sortie.html" id="link-nouvelle" style="display:none">+ Nouvelle demande</a>
-    <a href="/aktivco-login.html" onclick="logout();return false;">Déconnexion</a>
+    <a href="/login.html" onclick="logout();return false;">Déconnexion</a>
     <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
   </div>
 </div>
@@ -166,9 +166,9 @@ let currentDemandeIdForExec = null;
 
 const CATEG_INVEST = ["EE_2024","EE_2025","EV","LOCAL","OG_2023","OG_2024","OG_2025","OG_2026","R_2024","R_2026","S_2024","S_2025","S_2026","U_2023"];
 
-if (!TOKEN) window.location="/aktivco-login.html";
+if (!TOKEN) window.location="/login.html";
 
-function logout(){ localStorage.clear(); window.location="/aktivco-login.html"; }
+function logout(){ localStorage.clear(); window.location="/login.html"; }
 function auth(){ return {"Content-Type":"application/json","Authorization":"Bearer "+TOKEN}; }
 
 const LOT_LABELS = {OG:"OG",R:"Recapex",EE:"EE",U:"Upgrade",S:"Spare"};

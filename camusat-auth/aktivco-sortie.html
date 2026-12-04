@@ -422,7 +422,7 @@ tbody tr:hover td{background:var(--surface2)}
 <script>
 const API  = "https://camusat-api.mhamed-skhiri.workers.dev";
 let TOKEN  = localStorage.getItem("aktivco_token") || "";
-if (!TOKEN) window.location = "/aktivco-login.html";
+if (!TOKEN) window.location = "/login.html";
 
 // ── State ──────────────────────────────────────────────
 let items           = [];   // {article_id, libelle, quantite, unite}
@@ -448,7 +448,7 @@ function toggleTheme(){
 
 // ── Auth helpers ───────────────────────────────────────
 function auth(){ return {"Content-Type":"application/json","Authorization":"Bearer "+TOKEN}; }
-function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"; }
+function logout(){ localStorage.clear(); window.location = "/login.html"; }
 
 // ── Init ───────────────────────────────────────────────
 function getVariableLabel(it) {

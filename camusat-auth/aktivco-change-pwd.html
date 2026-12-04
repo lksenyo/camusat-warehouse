@@ -41,7 +41,7 @@ button:hover{opacity:.85}
 <script>
 const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 const TOKEN = localStorage.getItem("aktivco_token");
-if (!TOKEN) window.location="/aktivco-login.html";
+if (!TOKEN) window.location="/login.html";
 // Si premier_connexion n'est pas 1, l'utilisateur n'a rien à faire ici
 const _akUser = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
 if (!_akUser.premier_connexion) {

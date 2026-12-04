@@ -217,7 +217,7 @@ const API   = "https://camusat-api.mhamed-skhiri.workers.dev";
 const TOKEN = localStorage.getItem("aktivco_token") || "";
 const USER  = JSON.parse(localStorage.getItem("aktivco_user") || "{}");
 const CAN_EDIT_STOCK = ["admin", "gestionnaire"].includes(USER.role);
-if (!TOKEN) window.location = "/aktivco-login.html";
+if (!TOKEN) window.location = "/login.html";
 
 if (CAN_EDIT_STOCK) {
   document.getElementById("th-action").style.display = "";
@@ -236,7 +236,7 @@ function toggleTheme(){
   document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
   localStorage.setItem("aktivco_theme", next);
 }
-function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"; }
+function logout(){ localStorage.clear(); window.location = "/login.html"; }
 function auth(){ return {"Authorization":"Bearer "+TOKEN, "Content-Type":"application/json"}; }
 
 function showToast(msg, isErr=false){

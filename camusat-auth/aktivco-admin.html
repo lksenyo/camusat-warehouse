@@ -165,7 +165,7 @@ const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 const AK_TOKEN  = localStorage.getItem("aktivco_token") || "";
 const CAM_TOKEN = localStorage.getItem("camusat_token") || "";
 const USER = JSON.parse(localStorage.getItem("aktivco_user") || "{}");
-if (!AK_TOKEN || USER.role !== "admin") window.location = "/aktivco-login.html";
+if (!AK_TOKEN || USER.role !== "admin") window.location = "/login.html";
 
 function logout() { localStorage.clear(); window.location = "/company-select.html"; }
 function akAuth()  { return { "Content-Type":"application/json","Authorization":"Bearer "+AK_TOKEN }; }
