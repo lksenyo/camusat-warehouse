@@ -1079,7 +1079,7 @@ export default {
         }
         if (type === "entree" && base_id) {
           stmts.push(env.DB.prepare(`
-            UPDATE stock_base SET qte = GREATEST(0, qte - ?), updated_at = datetime('now')
+            UPDATE stock_base SET qte = MAX(0, qte - ?), updated_at = datetime('now')
             WHERE base_id = ? AND materiel_id = ?
           `).bind(qteNum, base_id, materiel_id));
         }
@@ -1163,7 +1163,7 @@ export default {
           if (mv.type === "sortie") {
             // original was sortie (stock_base increased) → decrement stock_base
             stmts.push(env.DB.prepare(
-              "UPDATE stock_base SET qte=GREATEST(0,qte-?),updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+              "UPDATE stock_base SET qte=MAX(0,qte-?),updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
             ).bind(mv.qte, mv.base_id, mv.materiel_id));
           } else {
             // original was entree (stock_base decreased) → increment stock_base
