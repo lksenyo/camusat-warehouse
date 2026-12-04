@@ -376,5 +376,27 @@ window.akManagerItemChange = function(idx, field, val) {
   if (field === 'lot') window._currentDemandeItems[idx].lot = val;
 };
 </script>
+<script>
+// Permettre à Ismaël de modifier les articles, quantités, longueurs et lots dans la modale avant validation
+window._editableItems = [];
+
+window.renderEditableItems = function(items, lotsList) {
+  window._editableItems = items || [];
+  const tbody = document.getElementById("modal-items");
+  if(!tbody) return;
+  
+  tbody.innerHTML = window._editableItems.map((it, idx) => {
+    const opts = (lotsList || ['OG','R','EE','U','S']).map(l => `<option value="${l}" ${it.lot===l?'selected':''}>${l}</option>`).join("");
+    return `<tr>
+      <td style="color:#a0aec0;font-size:.78rem">${it.article_id || 'ART-'+idx}</td>
+      <td><input type="text" value="${it.libelle_override || it.libelle || ''}" onchange="_editableItems[${idx}].libelle_override=this.value" style="width:100%;padding:4px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:.82rem"></td>
+      <td><input type="number" step="any" min="0" value="${it.quantite !== undefined ? it.quantite : (it.qte || 0)}" onchange="_editableItems[${idx}].quantite=Number(this.value)||0" style="width:70px;padding:4px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-weight:700;text-align:right"></td>
+      <td style="color:#a0aec0">${it.unite||'U'}</td>
+      <td><select onchange="_editableItems[${idx}].lot=this.value" style="padding:4px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:.8rem">${opts}</select></td>
+      <td><button onclick="_editableItems.splice(${idx},1); renderEditableItems(_editableItems)" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:1rem" title="Supprimer la ligne">×</button></td>
+    </tr>`;
+  }).join("") + `<tr><td colspan="6" style="text-align:center;padding:8px;"><button onclick="window._editableItems.push({article_id:'PERSO-01', libelle:'Article personnalisé / Substitution', quantite:1, unite:'U', lot:'OG'}); renderEditableItems(window._editableItems);" style="background:none;border:1px dashed var(--accent);color:var(--accent);padding:4px 12px;border-radius:6px;cursor:pointer;font-size:.8rem">+ Ajouter un équipement ou substitut</button></td></tr>`;
+};
+</script>
 </body>
 </html>
