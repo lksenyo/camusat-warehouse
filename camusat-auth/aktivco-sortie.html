@@ -761,5 +761,30 @@ function showToast(msg, ok){
 init();
 </script>
 <script src="/js/aktivco-sidebar.js" data-page="sortie"></script>
+<script>
+function onChangeBeneficiaireType(type) {
+  const container = document.getElementById('beneficiaire-container') || document.getElementById('beneficiaire-input-wrap');
+  if(!container) return;
+  if(type === 'Superviseur') {
+    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+      <option value="">— Sélectionner le superviseur —</option>
+      <option value="MINOUGOU Franck">MINOUGOU Franck</option>
+      <option value="OUEDRAOGO François">OUEDRAOGO François</option>
+      <option value="ZOUNGRANA Cédric">ZOUNGRANA Cédric</option>
+      <option value="SOW Papi">SOW Papi</option>
+      <option value="SAWADOGO Honoré">SAWADOGO Honoré</option>
+    </select>;
+  } else if(type === 'Sous-traitant') {
+    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+      <option value="">— Sélectionner le sous-traitant —</option>
+      <option value="DIESP">DIESP</option>
+      <option value="XITECH">XITECH</option>
+      <option value="KIMES">KIMES</option>
+      <option value="ORLAND TELECOM">ORLAND TELECOM</option>
+      <option value="ALIKO">ALIKO</option>
+    </select>;
+  }
+}
+</script>
 </body>
 </html>
