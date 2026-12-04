@@ -661,6 +661,8 @@ export default {
         const session = await getSession(getToken(request));
         if (!session || session.role !== "admin") return err("Accès refusé.", 403);
         const EXCLUDE = ["ntapsoba@camusat.com"];
+        const bodyRB = await request.json().catch(() => ({}));
+        const targetEmails = Array.isArray(bodyRB.emails) ? bodyRB.emails.map(e => e.toLowerCase()) : null;
         const users = await env.DB.prepare("SELECT id, nom, email, role FROM utilisateurs WHERE actif=1").all();
         const results = [];
         for (const u of users.results) {
@@ -668,6 +670,7 @@ export default {
             results.push({ email: u.email, status: "ignoré" });
             continue;
           }
+          if (targetEmails && !targetEmails.includes(u.email.toLowerCase())) continue;
           // Générer un mot de passe temporaire
           const suffix = String(Math.floor(1000 + Math.random() * 9000));
           const tmpPass = `Camusat@${suffix}`;
