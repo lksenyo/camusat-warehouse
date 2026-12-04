@@ -136,7 +136,7 @@
       <a class="ak-sb-item ${activePage==='dashboard'?'active':''}" href="/aktivco-demandes.html">${icons.demandes}<span>Tableau de bord</span></a>
       <a class="ak-sb-item ${activePage==='sortie'?'active':''}" href="/aktivco-sortie.html">${icons.sortie}<span>Sortie de Stock</span></a>
       <a class="ak-sb-item ${activePage==='materiels'?'active':''}" href="/aktivco-materiels.html">${icons.catalogue}<span>Catalogue & Stock</span></a>
-      <a class="ak-sb-item ${activePage==='entree'?'active':''}" href="/aktivco-entree.html">${icons.sortie}<span>Entrée Stock</span></a>
+      <a class="ak-sb-item ${activePage==='entree'?'active':''}" href="/aktivco-entree.html">${icons.sortie}<span>Retour de Matériel</span></a>
       <a class="ak-sb-item ${activePage==='import'?'active':''}" href="/aktivco-import.html">${icons.catalogue}<span>Import Stock</span></a>
     
 ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>` : ''}

@@ -1,17 +1,17 @@
 <!DOCTYPE html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AKTIVCO — Entrée de Stock</title>
+<title>AKTIVCO — Retour de Matériel</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
 :root{
-  --bg:#121417; --surface:#1a1e23; --border:#2a313c;
-  --text:#e2e8f0; --muted:#8c9ba5; --accent:#f58220; --r:10px; --rs:7px;
-}
-[data-theme="light"]{
   --bg:#f8fafc; --surface:#ffffff; --border:#e2e8f0;
-  --text:#0f172a; --muted:#64748b; --accent:#f58220;
+  --text:#0f172a; --muted:#64748b; --accent:#f58220; --r:10px; --rs:7px;
+}
+[data-theme="dark"]{
+  --bg:#121417; --surface:#1a1e23; --border:#2a313c;
+  --text:#e2e8f0; --muted:#8c9ba5; --accent:#f58220;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
@@ -23,7 +23,7 @@ body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);fon
 .topbar-left { display:flex; align-items:center; gap:12px; }
 .logo-img { height:26px; border-radius:4px; }
 .main{max-width:800px;margin:36px auto;padding:0 20px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:24px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
 h2{font-size:1.15rem;margin-bottom:16px;color:var(--accent);display:flex;align-items:center;gap:8px}
 .form-group{margin-bottom:16px}
 label{display:block;font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:6px}
@@ -39,19 +39,24 @@ select:focus,input:focus{border-color:var(--accent)}
 }
 .btn:hover{opacity:.9}
 </style>
+<script>
+  // Appliquer le thème stocké ou 'light' par défaut
+  const savedTheme = localStorage.getItem('aktivco_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedTheme);
+</script>
 </head>
 <body>
 
 <header class="topbar">
   <div class="topbar-left">
     <img src="/img/logo-aktivco.png" alt="AKTIVCO" class="logo-img">
-    <span style="font-weight:600; font-size:0.9rem; border-left:1px solid var(--border); padding-left:12px;">Entrée de Stock par Lot</span>
+    <span style="font-weight:600; font-size:0.9rem; border-left:1px solid var(--border); padding-left:12px;">Retour de Matériel en Stock</span>
   </div>
 </header>
 
 <div class="main">
   <div class="card">
-    <h2><i class="ti ti-box-padding"></i> Enregistrer une Entrée de Matériel</h2>
+    <h2><i class="ti ti-box-padding"></i> Enregistrer un Retour de Matériel</h2>
     <div class="form-group">
       <label>Lot concerné</label>
       <select id="entree-lot">
@@ -70,7 +75,7 @@ select:focus,input:focus{border-color:var(--accent)}
       <label>Quantité à ajouter</label>
       <input type="number" id="entree-qte" min="1" value="1">
     </div>
-    <button class="btn" onclick="validerEntree()">Enregistrer l'entrée stock</button>
+    <button class="btn" onclick="validerEntree()">Enregistrer le retour</button>
   </div>
 </div>
 
@@ -113,7 +118,7 @@ async function validerEntree(){
     });
     const data = await res.json();
     if(data.ok){
-      alert("Entrée enregistrée avec succès ! Nouveau stock ("+lot+ ") : " + newQte);
+      alert("Retour enregistré avec succès ! Nouveau stock ("+lot+ ") : " + newQte);
       window.location = "/aktivco-materiels.html";
     } else {
       alert("Erreur: " + (data.error || "Impossible d'enregistrer"));
@@ -121,7 +126,7 @@ async function validerEntree(){
   } catch(err) {
     alert("Erreur réseau.");
   } finally {
-    btn.disabled = false; btn.textContent = "Enregistrer l'entrée stock";
+    btn.disabled = false; btn.textContent = "Enregistrer le retour";
   }
 }
 </script>
