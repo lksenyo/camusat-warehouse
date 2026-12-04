@@ -1709,6 +1709,12 @@ export default {
         return json({ ok: true, techniciens: res.results });
       }
 
+            if (path === "/api/aktivco/soustitrants" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const res = await env.DB.prepare("SELECT id, nom FROM aktivco_soustitrants ORDER BY nom").all();
+        return json({ ok: true, soustitrants: res.results });
+      }
       if (path === "/api/aktivco/superviseurs" && method === "GET") {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);

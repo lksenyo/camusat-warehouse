@@ -430,6 +430,7 @@ let catalogArticles = [];   // all articles for selected lot
 let replaceIndex    = -1;   // -1 = add mode, >=0 = replace that row
 let techniciens     = [];
 let superviseurs    = [];
+let sousTraitants   = [];
 
 // ── Theme ──────────────────────────────────────────────
 (function(){
@@ -478,9 +479,14 @@ async function init(){
   } catch(e){}
   // Superviseurs
   try{
-    const r = await fetch(`${API}/api/aktivco/superviseurs`, {headers:auth()});
+        const r = await fetch(`${API}/api/aktivco/superviseurs`, {headers:auth()});
     const d = await r.json();
     superviseurs = d.superviseurs || [];
+    try {
+      const rST = await fetch(`${API}/api/aktivco/soustitrants`, {headers:auth()});
+      const dST = await rST.json();
+      sousTraitants = dST.soustitrants || [];
+    } catch(e) { sousTraitants = []; }
   } catch(e){}
 }
 
@@ -490,7 +496,7 @@ function onBenefChange(){
   const sel  = document.getElementById("benef_select");
   const txt  = document.getElementById("benef_text");
   sel.style.display = "none";
-  txt.style.display = "none";
+  if(txt) txt.style.display = "none";
   sel.innerHTML = '<option value="">— Sélectionner —</option>';
   if (type === "Technicien"){
     techniciens.forEach(t=>{
@@ -505,7 +511,18 @@ function onBenefChange(){
     });
     sel.style.display = "block";
   } else if (type === "Sous-Traitant"){
-    txt.style.display = "block";
+    const list = sousTraitants.length ? sousTraitants : [
+      {id:'DIESP', nom:'DIESP'},
+      {id:'XITECH', nom:'XITECH'},
+      {id:'KIMES', nom:'KIMES'},
+      {id:'ORLAND TELECOM', nom:'ORLAND TELECOM'},
+      {id:'ALIKO', nom:'ALIKO'}
+    ];
+    list.forEach(st=>{
+      const o = document.createElement("option");
+      o.value = st.id || st.nom; o.textContent = st.nom || st; sel.appendChild(o);
+    });
+    sel.style.display = "block";
   }
 }
 
@@ -715,7 +732,7 @@ async function soumettre(){
   const benef_type = document.getElementById("benef_type").value;
   if (!benef_type) return showMsg("Veuillez sélectionner un type de bénéficiaire.", false);
   let benef_id = null, benef_nom = null;
-  if (benef_type === "Technicien" || benef_type === "Superviseur"){
+  if (benef_type === "Technicien" || benef_type === "Superviseur" || benef_type === "Sous-Traitant"){
     const sel = document.getElementById("benef_select");
     benef_id  = sel.value;
     benef_nom = sel.options[sel.selectedIndex]?.text || "";
@@ -762,34 +779,6 @@ init();
 </script>
 <script src="/js/aktivco-sidebar.js" data-page="sortie"></script>
 
-<script>
-// Gestion dynamique du champ bénéficiaire (Superviseur ou Sous-traitant)
-function onChangeBeneficiaireType(typeVal) {
-  const container = document.getElementById('beneficiaire-container') || document.getElementById('beneficiaire-input-wrap');
-  if(!container) return;
-  
-  if(typeVal === 'Superviseur') {
-    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">
-      <option value="">— Sélectionner le superviseur —</option>
-      <option value="MINOUGOU Franck">MINOUGOU Franck</option>
-      <option value="OUEDRAOGO François">OUEDRAOGO François</option>
-      <option value="ZOUNGRANA Cédric">ZOUNGRANA Cédric</option>
-      <option value="SOW Papi">SOW Papi</option>
-      <option value="SAWADOGO Honoré">SAWADOGO Honoré</option>
-    </select>;
-  } else if(typeVal === 'Sous-traitant') {
-    container.innerHTML = <select id="beneficiaire" class="form-control" required style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">
-      <option value="">— Sélectionner le sous-traitant —</option>
-      <option value="DIESP">DIESP</option>
-      <option value="XITECH">XITECH</option>
-      <option value="KIMES">KIMES</option>
-      <option value="ORLAND TELECOM">ORLAND TELECOM</option>
-      <option value="ALIKO">ALIKO</option>
-    </select>;
-  } else {
-    container.innerHTML = <input type="text" id="beneficiaire" placeholder="Nom du bénéficiaire" class="form-control" style="width:100%;padding:9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:.88rem;">;
-  }
-}
-</script>
+
 </body>
 </html>
