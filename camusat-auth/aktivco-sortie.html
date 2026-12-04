@@ -518,11 +518,40 @@ async function loadBases() {
 async function onBaseChange() {
   const baseId = document.getElementById("base_select").value;
   const siteSel = document.getElementById("site_select");
+  const inp = document.getElementById("site_manuel_input");
   siteSel.innerHTML = '<option value="">Chargement...</option>';
+  if (inp) { inp.style.display = "none"; inp.value = ""; }
   if (!baseId) {
     siteSel.innerHTML = '<option value="">— Sélectionner d\'abord une base —</option>';
     return;
   }
+  try {
+    const r = await fetch(`${API}/api/aktivco/sites?base_id=${encodeURIComponent(baseId)}`, { headers: auth() });
+    const d = await r.json();
+    const sites = d.sites || [];
+    siteSel.innerHTML = '<option value="">— Sélectionner un site —</option>';
+    sites.forEach(s => {
+      const o = document.createElement("option");
+      o.value = s.nom; o.textContent = s.nom; siteSel.appendChild(o);
+    });
+    const optNew = document.createElement("option");
+    optNew.value = "__NEW__";
+    optNew.textContent = "➕ Nouveau déploiement (Saisie manuelle)";
+    siteSel.appendChild(optNew);
+  } catch (e) {
+    siteSel.innerHTML = '<option value="">Erreur de chargement</option>';
+  }
+}
+
+function onSiteSelectChange() {
+  const sel = document.getElementById("site_select");
+  const inp = document.getElementById("site_manuel_input");
+  if (sel && sel.value === "__NEW__") {
+    if (inp) { inp.style.display = "block"; inp.focus(); }
+  } else {
+    if (inp) { inp.style.display = "none"; inp.value = ""; }
+  }
+}
   try {
     const r = await fetch(`${API}/api/aktivco/sites?base_id=${encodeURIComponent(baseId)}`, { headers: auth() });
     const d = await r.json();
@@ -769,7 +798,10 @@ function catalogClick(id, libelle, unite){
 // ── Submit ─────────────────────────────────────────────
 async function soumettre(){
   const lot    = document.getElementById("lot").value;
-  const site   = document.getElementById("site_select") ? document.getElementById("site_select").value.trim() : "";
+  const siteSel = document.getElementById("site_select");
+  const site = (siteSel && siteSel.value === "__NEW__")
+    ? (document.getElementById("site_manuel_input")?.value.trim() || "")
+    : (siteSel ? siteSel.value.trim() : "");
   const projet = document.getElementById("projet_code").value.trim();
   const typo   = document.getElementById("typology_id").value;
   if (!lot)  return showMsg("Veuillez sélectionner un projet.", false);
