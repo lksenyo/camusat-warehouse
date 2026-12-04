@@ -131,17 +131,18 @@
       <span class="ak-sb-tag">STOCK</span>
     </div>
     <nav class="ak-sb-nav">
-      <div class="ak-sb-sec">Navigation</div>
-      <a class="ak-sb-item ${activePage==='demandes'?'active':''}" href="/aktivco-demandes.html">${icons.demandes}<span>Demandes & Suivi</span></a>
-      ${canCreate ? `<a class="ak-sb-item ${activePage==='sortie'?'active':''}" href="/aktivco-sortie.html">${icons.sortie}<span>Nouvelle demande</span></a>` : ''}
+<div class="ak-sb-sec">Navigation</div>
+
+      <a class="ak-sb-item ${activePage==='dashboard'?'active':''}" href="/aktivco-demandes.html">${icons.demandes}<span>Tableau de bord</span></a>
+      <a class="ak-sb-item ${activePage==='sortie'?'active':''}" href="/aktivco-sortie.html">${icons.sortie}<span>Nouvelle demande</span></a>
       <a class="ak-sb-item ${activePage==='materiels'?'active':''}" href="/aktivco-materiels.html">${icons.catalogue}<span>Catalogue & Stock</span></a>
-      ${isAdmin ? `
-        <div class="ak-sb-sec">Administration</div>
-        <a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>
-      ` : ''}
-      <div class="ak-sb-sec">Espace</div>
-      <a class="ak-sb-item" href="/company-select.html">${icons.switchCo}<span>Changer de Compte Stock</span></a>
-    </nav>
+      <a class="ak-sb-item ${activePage==='entree'?'active':''}" href="/aktivco-entree.html">${icons.sortie}<span>Entrée Stock</span></a>
+      <a class="ak-sb-item ${activePage==='import'?'active':''}" href="/aktivco-import.html">${icons.catalogue}<span>Import Stock</span></a>
+    
+${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>` : ''}
+<div class="ak-sb-sec">Espace</div>
+<a class="ak-sb-item" href="/company-select.html">${icons.switchCo}<span>Changer de Compte Stock</span></a>
+</nav>
     <div class="ak-sb-foot">
       <div class="ak-sb-user">
         <div class="ak-sb-av">${initials}</div>

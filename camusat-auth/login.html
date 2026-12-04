@@ -227,5 +227,46 @@ async function login() {
   }
 }
 </script>
-</body>
+
+    <div style="margin-top:14px;text-align:center;">
+      <a href="#" id="forgot-link" style="font-size:.8rem;color:var(--accent);text-decoration:none;">Mot de passe oublié ?</a>
+    </div>
+    <div class="modal-bg" id="forgot-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center;padding:16px;">
+      <div class="modal" style="background:var(--surface);border:1px solid var(--border);border-radius:12px;width:100%;max-width:380px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);">
+        <h3 style="font-size:1rem;margin-bottom:6px;color:var(--text);">Réinitialisation du mot de passe</h3>
+        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:14px;">Entrez votre adresse email pour recevoir un lien de réinitialisation.</p>
+        <input type="email" id="forgot-email" placeholder="votre.email@camusat.com" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text);font-size:0.85rem;margin-bottom:14px;outline:none;">
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn" id="forgot-cancel" style="padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;color:var(--text);">Annuler</button>
+          <button type="button" class="btn btn-primary" id="forgot-submit" style="padding:6px 12px;border-radius:6px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600;">Envoyer</button>
+        </div>
+      </div>
+    </div>
+    <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const link = document.getElementById("forgot-link");
+      const modal = document.getElementById("forgot-modal");
+      const cancel = document.getElementById("forgot-cancel");
+      const submit = document.getElementById("forgot-submit");
+      if(link && modal){
+        link.onclick = (e) => { e.preventDefault(); modal.style.display = "flex"; };
+        cancel.onclick = () => modal.style.display = "none";
+        submit.onclick = async () => {
+          const email = document.getElementById("forgot-email").value.trim();
+          if(!email){ alert("Entrez un email valide."); return; }
+          submit.disabled = true; submit.textContent = "Envoi...";
+          try {
+            const isAk = window.location.pathname.includes("aktivco");
+            const endpoint = isAk ? "https://camusat-api.mhamed-skhiri.workers.dev/api/aktivco/forgot-password" : "https://camusat-api.mhamed-skhiri.workers.dev/api/auth/forgot-password";
+            const res = await fetch(endpoint, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({email}) });
+            const data = await res.json();
+            alert(data.message || data.error || "Demande traitée.");
+            modal.style.display = "none";
+          } catch(err) { alert("Erreur réseau."); }
+          finally { submit.disabled = false; submit.textContent = "Envoyer"; }
+        };
+      }
+    });
+    </script>
+    </body>
 </html>
