@@ -339,8 +339,16 @@ tbody tr:hover td{background:var(--surface2)}
           </select>
         </div>
         <div class="fg">
-          <label>Nom du site *</label>
-          <input id="site_nom" type="text" placeholder="ex: SITE_KOU_001">
+          <label>Base Camusat *</label>
+          <select id="base_select" onchange="onBaseChange()">
+            <option value="">— Sélectionner une base —</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label>Site *</label>
+          <select id="site_select">
+            <option value="">— Sélectionner d'abord une base —</option>
+          </select>
         </div>
         <div class="fg" style="grid-column:span 2">
           <label>Bénéficiaire *</label>
@@ -489,6 +497,46 @@ async function init(){
     } catch(e) { sousTraitants = []; }
   } catch(e){}
 }
+
+let basesList = [];
+async function loadBases() {
+  try {
+    const r = await fetch(`${API}/api/aktivco/bases`, { headers: auth() });
+    const d = await r.json();
+    basesList = d.bases || [];
+    const sel = document.getElementById("base_select");
+    if (sel) {
+      sel.innerHTML = '<option value="">— Sélectionner une base —</option>';
+      basesList.forEach(b => {
+        const o = document.createElement("option");
+        o.value = b.id; o.textContent = b.nom; sel.appendChild(o);
+      });
+    }
+  } catch (e) {}
+}
+
+async function onBaseChange() {
+  const baseId = document.getElementById("base_select").value;
+  const siteSel = document.getElementById("site_select");
+  siteSel.innerHTML = '<option value="">Chargement...</option>';
+  if (!baseId) {
+    siteSel.innerHTML = '<option value="">— Sélectionner d\'abord une base —</option>';
+    return;
+  }
+  try {
+    const r = await fetch(`${API}/api/aktivco/sites?base_id=${encodeURIComponent(baseId)}`, { headers: auth() });
+    const d = await r.json();
+    const sites = d.sites || [];
+    siteSel.innerHTML = '<option value="">— Sélectionner un site —</option>';
+    sites.forEach(s => {
+      const o = document.createElement("option");
+      o.value = s.nom; o.textContent = s.nom; siteSel.appendChild(o);
+    });
+  } catch (e) {
+    siteSel.innerHTML = '<option value="">Erreur de chargement</option>';
+  }
+}
+loadBases();
 
 // ── Bénéficiaire change ────────────────────────────────
 function onBenefChange(){
@@ -721,7 +769,7 @@ function catalogClick(id, libelle, unite){
 // ── Submit ─────────────────────────────────────────────
 async function soumettre(){
   const lot    = document.getElementById("lot").value;
-  const site   = document.getElementById("site_nom").value.trim();
+  const site   = document.getElementById("site_select") ? document.getElementById("site_select").value.trim() : "";
   const projet = document.getElementById("projet_code").value.trim();
   const typo   = document.getElementById("typology_id").value;
   if (!lot)  return showMsg("Veuillez sélectionner un projet.", false);
