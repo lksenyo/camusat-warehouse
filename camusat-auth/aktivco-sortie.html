@@ -450,6 +450,15 @@ function auth(){ return {"Content-Type":"application/json","Authorization":"Bear
 function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"; }
 
 // ── Init ───────────────────────────────────────────────
+function getVariableLabel(it) {
+  const lib = (it.libelle || '').toLowerCase();
+  const uni = (it.unite || '').toUpperCase();
+  const isCable = uni === 'ML' || uni === 'M' || /c[aâ]ble|gaine|tube|fil|chemin|dalle/i.test(lib);
+  return isCable ? "Longueur à définir par Ismaël" : "Nombre à définir par Ismaël";
+}
+function isVariableItem(it) {
+  return Boolean(it.a_definir) || Number(it.qte) === 0 || /^(A5-|A6-T63)/i.test(it.article_id || '');
+}
 async function init(){
   // Typologies
   try{
@@ -527,8 +536,7 @@ async function onTypoChange(){
   try{
     const r = await fetch(`${API}/api/aktivco/typologies/${tid}/items`, {headers:auth()});
     const d = await r.json();
-    items = (d.items||[]).map(it=>({
-      article_id: it.article_id,
+    items = (d.items||[]).map(it=>({ a_definir: Boolean(it.a_definir || Number(it.qte)===0 || /^(A5-|A6-T63)/i.test(it.article_id)), article_id: it.article_id,
       libelle: it.libelle_override || it.libelle,
       quantite: it.quantite,
       unite: it.unite_bom || it.unite

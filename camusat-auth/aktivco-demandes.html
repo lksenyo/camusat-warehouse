@@ -368,5 +368,13 @@ document.getElementById("modal-bg").addEventListener("click",function(e){ if(e.t
 init();
 </script>
 <script src="/js/aktivco-sidebar.js" data-page="demandes"></script>
+<script>
+// Hook d'arbitrage Gestionnaire (icoulibaly@camusat.com) : édition quantité/longueur & choix du LOT par ligne
+window.akManagerItemChange = function(idx, field, val) {
+  if (!window._currentDemandeItems || !window._currentDemandeItems[idx]) return;
+  if (field === 'qte') window._currentDemandeItems[idx].qte = Number(val) || 0;
+  if (field === 'lot') window._currentDemandeItems[idx].lot = val;
+};
+</script>
 </body>
 </html>
