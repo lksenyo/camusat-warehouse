@@ -1484,13 +1484,27 @@ export default {
           "SELECT role FROM aktivco_acces WHERE utilisateur_id=? AND actif=1"
         ).bind(camUser.id).first();
         if (!acces) return err("Vous n'avez pas accès à AKTIVCO. Contactez l'administrateur.", 403);
-        // Générer token AKTIVCO (via aktivco_utilisateurs ou directement dans aktivco_sessions liée au user CAMUSAT)
-        // On stocke dans aktivco_sessions avec user_id = id CAMUSAT (compatible car même DB)
+        // Synchroniser l'utilisateur CAMUSAT dans aktivco_utilisateurs (requis par les FK aktivco_sessions / aktivco_demandes)
+        let akUser = await env.DB.prepare(
+          "SELECT id FROM aktivco_utilisateurs WHERE LOWER(email)=LOWER(?)"
+        ).bind(camUser.email).first();
+        if (akUser) {
+          await env.DB.prepare(
+            "UPDATE aktivco_utilisateurs SET nom=?, role=?, actif=1 WHERE id=?"
+          ).bind(camUser.nom, acces.role, akUser.id).run();
+        } else {
+          await env.DB.prepare(
+            "INSERT INTO aktivco_utilisateurs (nom, email, mot_de_passe, role, actif, premier_connexion) VALUES (?, ?, 'SSO_CAMUSAT', ?, 1, 0)"
+          ).bind(camUser.nom, camUser.email, acces.role).run();
+          akUser = await env.DB.prepare(
+            "SELECT id FROM aktivco_utilisateurs WHERE LOWER(email)=LOWER(?)"
+          ).bind(camUser.email).first();
+        }
         const tok = genToken();
         await env.DB.prepare(
           "INSERT INTO aktivco_sessions (token, user_id, expires_at) VALUES (?,?,datetime('now','+7 days'))"
-        ).bind(tok, camUser.id).run();
-        return json({ ok: true, token: tok, user: { id: camUser.id, nom: camUser.nom, email: camUser.email, role: acces.role, premier_connexion: 0 } });
+        ).bind(tok, akUser.id).run();
+        return json({ ok: true, token: tok, user: { id: akUser.id, nom: camUser.nom, email: camUser.email, role: acces.role, premier_connexion: 0 } });
       }
 
       // GET /api/admin/aktivco-acces — liste utilisateurs CAMUSAT + leur accès AKTIVCO
