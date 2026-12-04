@@ -22,7 +22,8 @@ if (_user?.role !== 'admin') window.location.href = 'index.html';
 const ROLE_LABELS = {
   admin:                   'Administrateur',
   gestionnaire_stock:      'Gestionnaire de Stock',
-  chef_projet:             'Chef Projet ESCO (S1)',
+  chef_projet:             'Chef Projet ESCO',
+  om_manager:              'O&M (S1)',
   directeur_operations:    'Directeur des Opérations (S2)',
   fme:                     'FME',
   regional_manager:        'Régional Manager',
@@ -72,6 +73,7 @@ document.getElementById('app').innerHTML = `
           <select class="tbl-select" onchange="filterRole(this.value)">
             <option value="all">Tous les rôles</option>
             <option value="gestionnaire_stock">Gestionnaire de Stock</option>
+            <option value="om_manager">O&M (S1)</option>
             <option value="chef_projet">Chef Projet ESCO</option>
             <option value="directeur_operations">Directeur des Opérations</option>
             <option value="admin">Administrateur</option>
@@ -185,8 +187,8 @@ async function loadUsers() {
     renderTable(allUsers);
 
     // KPIs
-    const roles = ['gestionnaire_stock','chef_projet','directeur_operations','admin'];
-    const icons = { gestionnaire_stock:'ti-package', chef_projet:'ti-briefcase', directeur_operations:'ti-crown', admin:'ti-shield' };
+    const roles = ['gestionnaire_stock','om_manager','chef_projet','directeur_operations','admin'];
+    const icons = { gestionnaire_stock:'ti-package', om_manager:'ti-user-check', chef_projet:'ti-briefcase', directeur_operations:'ti-crown', admin:'ti-shield' };
     document.getElementById('kpi-row').innerHTML = roles.map(r => `
       <div class="kpi">
         <div class="kpi-icon blue"><i class="ti ${icons[r]}"></i></div>
@@ -289,7 +291,8 @@ function openUserModal(id = null) {
       <option value="gestionnaire_stock">Gestionnaire de Stock</option>
     </optgroup>
     <optgroup label="Valideurs">
-      <option value="chef_projet">Chef Projet ESCO (S1)</option>
+      <option value="om_manager">O&M (S1)</option>
+      <option value="chef_projet">Chef Projet ESCO</option>
       <option value="directeur_operations">Directeur des Opérations (S2)</option>
     </optgroup>
     <optgroup label="Demandeurs">

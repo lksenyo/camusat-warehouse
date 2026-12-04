@@ -21,6 +21,8 @@ body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-heig
 [data-theme="light"] .mat-table th{background:#f8fafc;color:#64748b}
 [data-theme="light"] .mat-table td{border-color:#f1f5f9}
 [data-theme="light"] textarea{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+[data-theme="light"] .item-lot-sel{background:#f8fafc;border-color:#e2e8f0;color:#0f172a}
+.item-lot-sel{width:100%;padding:4px 6px;background:#0f1117;border:1px solid #2d3748;border-radius:5px;color:#e2e8f0;font-size:.78rem;outline:none;cursor:pointer}
 /* Theme button */
 .theme-btn{width:32px;height:32px;border-radius:7px;border:1px solid #2d3748;background:#0f1117;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:all .15s}
 .theme-btn:hover{border-color:#f6ad55;background:rgba(246,173,85,.1)}
@@ -132,7 +134,7 @@ textarea{width:100%;padding:9px;background:#0f1117;border:1px solid #2d3748;bord
     <div class="mat-table-wrap">
       <div style="font-size:.8rem;color:#a0aec0;margin-bottom:6px">Matériels</div>
       <table class="mat-table">
-        <thead><tr><th>ID</th><th>Désignation</th><th>Qté</th><th>Unité</th></tr></thead>
+        <thead id="modal-items-head"><tr><th>ID</th><th>Désignation</th><th>Qté</th><th>Unité</th></tr></thead>
         <tbody id="modal-items"></tbody>
       </table>
     </div>
@@ -159,6 +161,10 @@ const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 let TOKEN = localStorage.getItem("aktivco_token")||"";
 let USER  = JSON.parse(localStorage.getItem("aktivco_user")||"{}");
 let demandes = [];
+let currentItemsForExec = [];
+let currentDemandeIdForExec = null;
+
+const CATEG_INVEST = ["EE_2024","EE_2025","EV","LOCAL","OG_2023","OG_2024","OG_2025","OG_2026","R_2024","R_2026","S_2024","S_2025","S_2026","U_2023"];
 
 if (!TOKEN) window.location="/aktivco-login.html";
 
@@ -214,7 +220,7 @@ function renderTable(){
       actions += ` <button class="btn-action btn-ok" onclick="valider(${d.id},'approuver')">✓</button>
                    <button class="btn-action btn-rej" onclick="valider(${d.id},'rejeter')">✗</button>`;
     if (d.statut==="approuve" && USER.role==="gestionnaire")
-      actions += ` <button class="btn-action btn-exec" onclick="executer(${d.id})">Exécuter</button>`;
+      actions += ` <button class="btn-action btn-exec" onclick="viewDemande(${d.id})">Exécuter →</button>`;
     if (d.statut==="execute")
       actions += ` <button class="btn-action btn-bon" onclick="imprimerBon(${d.id})">Bon</button>`;
     return `<tr>
@@ -237,21 +243,48 @@ async function viewDemande(id){
   const dem = d.demande;
   document.getElementById("modal-title").textContent = `Demande #${dem.id} — ${dem.site_nom}`;
   document.getElementById("modal-info").innerHTML = `
-    <div class="info-row"><label>Lot</label><span class="lot-badge lot-${dem.lot}">${LOT_LABELS[dem.lot]}</span></div>
+    <div class="info-row"><label>Projet</label><span class="lot-badge lot-${dem.lot}">${LOT_LABELS[dem.lot]||dem.lot}</span></div>
     <div class="info-row"><label>Statut</label><span class="badge ${STATUT_CLASS[dem.statut]}">${STATUT_LABELS[dem.statut]}</span></div>
     <div class="info-row"><label>Site</label><span>${dem.site_nom}</span></div>
-    <div class="info-row"><label>Projet</label><span>${dem.projet_code||'—'}</span></div>
+    <div class="info-row"><label>Code projet</label><span>${dem.projet_code||'—'}</span></div>
     <div class="info-row"><label>Typologie</label><span>${dem.typology_nom||'—'}</span></div>
     <div class="info-row"><label>Soumis le</label><span>${dem.date_soumission?.substring(0,16)||'—'}</span></div>
+    ${dem.beneficiaire_type?`<div class="info-row" style="grid-column:span 2"><label>Bénéficiaire</label><span><strong>${dem.beneficiaire_type}</strong>${dem.beneficiaire_nom?' — '+dem.beneficiaire_nom:''}</span></div>`:''}
     ${dem.commentaire_n1?`<div class="info-row" style="grid-column:span 2"><label>Commentaire N1</label><span>${dem.commentaire_n1}</span></div>`:''}
     ${dem.commentaire_final?`<div class="info-row" style="grid-column:span 2"><label>Commentaire Final</label><span>${dem.commentaire_final}</span></div>`:''}
   `;
-  document.getElementById("modal-items").innerHTML = d.items.map(it=>
-    `<tr><td style="color:#a0aec0;font-size:.78rem">${it.article_id}</td>
-     <td>${it.libelle_override||it.libelle}</td>
-     <td style="font-weight:700">${it.quantite}</td>
-     <td style="color:#a0aec0">${it.unite||''}</td></tr>`
-  ).join("") || `<tr><td colspan="4" class="empty">Aucun article</td></tr>`;
+
+  const isGestExec = dem.statut==="approuve" && USER.role==="gestionnaire";
+  if (isGestExec) {
+    currentItemsForExec = d.items;
+    currentDemandeIdForExec = dem.id;
+    // Add LOT column to thead
+    document.getElementById("modal-items-head").innerHTML =
+      '<tr><th>ID</th><th>Désignation</th><th>Qté</th><th>Unité</th><th style="width:170px">LOT (CATEG INVEST) *</th></tr>';
+    document.getElementById("modal-items").innerHTML = d.items.map(it=>{
+      const opts = CATEG_INVEST.map(c=>`<option value="${c}" ${it.lot===c?'selected':''}>${c}</option>`).join("");
+      return `<tr>
+        <td style="color:#a0aec0;font-size:.78rem">${it.article_id}</td>
+        <td>${it.libelle_override||it.libelle}</td>
+        <td style="font-weight:700">${it.quantite}</td>
+        <td style="color:#a0aec0">${it.unite||''}</td>
+        <td><select id="item-lot-${it.id}" class="item-lot-sel">
+          <option value="">— Choisir LOT —</option>${opts}
+        </select></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" class="empty">Aucun article</td></tr>`;
+  } else {
+    document.getElementById("modal-items-head").innerHTML =
+      '<tr><th>ID</th><th>Désignation</th><th>Qté</th><th>Unité</th></tr>';
+    document.getElementById("modal-items").innerHTML = d.items.map(it=>
+      `<tr>
+        <td style="color:#a0aec0;font-size:.78rem">${it.article_id}</td>
+        <td>${it.libelle_override||it.libelle}</td>
+        <td style="font-weight:700">${it.quantite}</td>
+        <td style="color:#a0aec0">${it.unite||''}</td>
+      </tr>`
+    ).join("") || `<tr><td colspan="4" class="empty">Aucun article</td></tr>`;
+  }
 
   // Actions selon rôle+statut
   let aw = "";
@@ -259,8 +292,11 @@ async function viewDemande(id){
     aw = actionForm(dem.id, "N1");
   } else if (dem.statut==="en_attente_final" && USER.role==="validateur_final") {
     aw = actionForm(dem.id, "Final");
-  } else if (dem.statut==="approuve" && USER.role==="gestionnaire") {
-    aw = `<div class="action-row"><button class="btn-action btn-exec" onclick="executer(${dem.id});closeModal()">✓ Exécuter le bon de sortie</button></div>`;
+  } else if (isGestExec) {
+    aw = `<div class="action-row" style="margin-top:16px">
+      <small style="color:#718096;flex:1">Assignez un LOT à chaque article avant d'exécuter.</small>
+      <button class="btn-action btn-exec" onclick="executerAvecLots()">✓ Exécuter le bon de sortie</button>
+    </div>`;
   } else if (dem.statut==="execute") {
     aw = `<div class="action-row"><button class="btn-action btn-bon" onclick="imprimerBon(${dem.id})">🖨 Imprimer le bon de sortie</button></div>`;
   }
@@ -300,11 +336,26 @@ async function _valider(id, action, commentaire){
   if(d.ok) loadDemandes(); else alert(d.error||"Erreur");
 }
 
-async function executer(id){
-  if (!confirm(`Exécuter la demande #${id} ? Un bon de sortie sera généré.`)) return;
-  const r = await fetch(`${API}/api/aktivco/demandes/${id}/executer`,{method:"POST",headers:auth(),body:"{}"});
+async function executerAvecLots(){
+  const id = currentDemandeIdForExec;
+  if (!id) return;
+  // Collect item lots
+  const item_lots = currentItemsForExec.map(it=>{
+    const sel = document.getElementById(`item-lot-${it.id}`);
+    return { item_id: it.id, lot: sel ? sel.value : null };
+  });
+  const missing = item_lots.filter(il => !il.lot);
+  if (missing.length){
+    alert(`Veuillez assigner un LOT pour tous les articles (${missing.length} manquant${missing.length>1?'s':''}).`);
+    return;
+  }
+  const r = await fetch(`${API}/api/aktivco/demandes/${id}/executer`,{
+    method:"POST", headers:auth(),
+    body:JSON.stringify({item_lots})
+  });
   const d = await r.json();
-  if(d.ok){ loadDemandes(); imprimerBon(id); } else alert(d.error||"Erreur");
+  if(d.ok){ closeModal(); loadDemandes(); imprimerBon(id); }
+  else alert(d.error||"Erreur");
 }
 
 async function imprimerBon(id){

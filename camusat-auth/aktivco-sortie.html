@@ -182,6 +182,17 @@ body{
 .fg select option{background:var(--surface)}
 .fg input::placeholder{color:var(--muted)}
 .typo-hint{font-size:.72rem;color:var(--muted);margin-top:3px}
+/* Bénéficiaire row */
+.benef-row{display:flex;gap:8px;align-items:center}
+.benef-row select,.benef-row input{
+  padding:8px 11px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--rs);color:var(--text);font-size:.86rem;outline:none;
+  font-family:inherit;transition:border .15s,box-shadow .15s;
+}
+.benef-row select:focus,.benef-row input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.benef-row select option{background:var(--surface)}
+.benef-row input::placeholder{color:var(--muted)}
+#benef_type{width:210px;flex-shrink:0}
 /* BOM table */
 .bom-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .bom-counter{
@@ -305,7 +316,7 @@ tbody tr:hover td{background:var(--surface2)}
         <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
           <rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8L6 7h12l-2-4z"/>
         </svg>
-        <span>Sélectionnez un lot<br>pour afficher le catalogue</span>
+        <span>Sélectionnez un projet<br>pour afficher le catalogue</span>
       </div>
     </div>
   </aside>
@@ -318,19 +329,33 @@ tbody tr:hover td{background:var(--surface2)}
       <div class="card-title">Informations de la demande</div>
       <div class="form-grid">
         <div class="fg">
-          <label>Lot *</label>
+          <label>Projet *</label>
           <select id="lot" onchange="onLotChange()">
             <option value="">— Sélectionner —</option>
             <option value="OG">OG — Nouveau Déploiement</option>
             <option value="R">R — Recapex</option>
             <option value="EE">EE — Energy Efficiency</option>
             <option value="U">U — Upgrade</option>
-            <option value="S">S — Spare</option>
           </select>
         </div>
         <div class="fg">
           <label>Nom du site *</label>
           <input id="site_nom" type="text" placeholder="ex: SITE_KOU_001">
+        </div>
+        <div class="fg" style="grid-column:span 2">
+          <label>Bénéficiaire *</label>
+          <div class="benef-row">
+            <select id="benef_type" onchange="onBenefChange()">
+              <option value="">— Type de bénéficiaire —</option>
+              <option value="Technicien">Technicien</option>
+              <option value="Superviseur">Superviseur</option>
+              <option value="Sous-Traitant">Sous-Traitant</option>
+            </select>
+            <select id="benef_select" style="display:none;flex:1">
+              <option value="">— Sélectionner —</option>
+            </select>
+            <input id="benef_text" type="text" placeholder="Nom du sous-traitant" style="display:none;flex:1">
+          </div>
         </div>
         <div class="fg">
           <label>Code projet</label>
@@ -403,6 +428,8 @@ if (!TOKEN) window.location = "/aktivco-login.html";
 let items           = [];   // {article_id, libelle, quantite, unite}
 let catalogArticles = [];   // all articles for selected lot
 let replaceIndex    = -1;   // -1 = add mode, >=0 = replace that row
+let techniciens     = [];
+let superviseurs    = [];
 
 // ── Theme ──────────────────────────────────────────────
 (function(){
@@ -424,6 +451,7 @@ function logout(){ localStorage.clear(); window.location = "/aktivco-login.html"
 
 // ── Init ───────────────────────────────────────────────
 async function init(){
+  // Typologies
   try{
     const r = await fetch(`${API}/api/aktivco/typologies`, {headers:auth()});
     const d = await r.json();
@@ -433,6 +461,43 @@ async function init(){
       o.value = t.id; o.textContent = t.nom; sel.appendChild(o);
     });
   } catch(e){}
+  // Techniciens
+  try{
+    const r = await fetch(`${API}/api/aktivco/techniciens`, {headers:auth()});
+    const d = await r.json();
+    techniciens = d.techniciens || [];
+  } catch(e){}
+  // Superviseurs
+  try{
+    const r = await fetch(`${API}/api/aktivco/superviseurs`, {headers:auth()});
+    const d = await r.json();
+    superviseurs = d.superviseurs || [];
+  } catch(e){}
+}
+
+// ── Bénéficiaire change ────────────────────────────────
+function onBenefChange(){
+  const type = document.getElementById("benef_type").value;
+  const sel  = document.getElementById("benef_select");
+  const txt  = document.getElementById("benef_text");
+  sel.style.display = "none";
+  txt.style.display = "none";
+  sel.innerHTML = '<option value="">— Sélectionner —</option>';
+  if (type === "Technicien"){
+    techniciens.forEach(t=>{
+      const o = document.createElement("option");
+      o.value = t.id; o.textContent = t.nom; sel.appendChild(o);
+    });
+    sel.style.display = "block";
+  } else if (type === "Superviseur"){
+    superviseurs.forEach(s=>{
+      const o = document.createElement("option");
+      o.value = s.id; o.textContent = s.nom; sel.appendChild(o);
+    });
+    sel.style.display = "block";
+  } else if (type === "Sous-Traitant"){
+    txt.style.display = "block";
+  }
 }
 
 // ── Lot change ─────────────────────────────────────────
@@ -443,7 +508,7 @@ async function onLotChange(){
   document.getElementById("typo-wrap").style.display = lot === "OG" ? "block" : "none";
   document.getElementById("typo-hint").textContent = "";
   document.getElementById("typology_id").value = "";
-  if (!lot){ renderCatalogEmpty("Sélectionnez un lot<br>pour afficher le catalogue"); return; }
+  if (!lot){ renderCatalogEmpty("Sélectionnez un projet<br>pour afficher le catalogue"); return; }
   // Load catalog
   try{
     const r = await fetch(`${API}/api/aktivco/articles?lot=${lot}`, {headers:auth()});
@@ -482,7 +547,7 @@ function renderTable(){
     const lot = document.getElementById("lot").value;
     tbody.innerHTML = `<tr><td colspan="5" class="tbl-empty">${lot
       ? "Aucun matériel — utilisez le catalogue (←) ou choisissez une typologie."
-      : "Sélectionnez un lot pour commencer."}</td></tr>`;
+      : "Sélectionnez un projet pour commencer."}</td></tr>`;
     return;
   }
   tbody.innerHTML = items.map((it,i)=>`
@@ -534,7 +599,7 @@ function updateReplaceBanner(){
 // ── Add mode (from button) ─────────────────────────────
 function startAdd(){
   const lot = document.getElementById("lot").value;
-  if (!lot){ showToast("Sélectionnez d'abord un lot", false); return; }
+  if (!lot){ showToast("Sélectionnez d'abord un projet", false); return; }
   replaceIndex = -1; updateReplaceBanner(); renderTable();
   document.getElementById("cat-search").focus();
   showToast("Cliquez un article dans le catalogue ←", true);
@@ -634,10 +699,23 @@ async function soumettre(){
   const site   = document.getElementById("site_nom").value.trim();
   const projet = document.getElementById("projet_code").value.trim();
   const typo   = document.getElementById("typology_id").value;
-  if (!lot)  return showMsg("Veuillez sélectionner un lot.", false);
+  if (!lot)  return showMsg("Veuillez sélectionner un projet.", false);
   if (!site) return showMsg("Veuillez saisir le nom du site.", false);
   if (lot==="OG" && !typo) return showMsg("Veuillez sélectionner une typologie.", false);
   if (!items.length) return showMsg("Ajoutez au moins un matériel.", false);
+  // Bénéficiaire
+  const benef_type = document.getElementById("benef_type").value;
+  if (!benef_type) return showMsg("Veuillez sélectionner un type de bénéficiaire.", false);
+  let benef_id = null, benef_nom = null;
+  if (benef_type === "Technicien" || benef_type === "Superviseur"){
+    const sel = document.getElementById("benef_select");
+    benef_id  = sel.value;
+    benef_nom = sel.options[sel.selectedIndex]?.text || "";
+    if (!benef_id) return showMsg(`Veuillez sélectionner un(e) ${benef_type}.`, false);
+  } else {
+    benef_nom = document.getElementById("benef_text").value.trim();
+    if (!benef_nom) return showMsg("Veuillez saisir le nom du sous-traitant.", false);
+  }
   const btn = document.getElementById("submit-btn");
   btn.disabled = true;
   try{
@@ -646,6 +724,7 @@ async function soumettre(){
       body:JSON.stringify({
         lot, site_nom:site, projet_code:projet||null,
         typology_id:typo||null,
+        beneficiaire_type:benef_type, beneficiaire_id:benef_id||null, beneficiaire_nom:benef_nom,
         items:items.map(it=>({article_id:it.article_id,libelle:it.libelle,quantite:it.quantite,unite:it.unite}))
       })
     });

@@ -117,8 +117,8 @@
 const _token = localStorage.getItem("camusat_token");
 const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
 if (!_token || !_user) { window.location.href = "login.html"; }
-const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager','observateur'];
-const SORTIE_ALLOWED = ['admin','gestionnaire_stock',...DEMANDEURS_ROLES];
+const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager'];
+const SORTIE_ALLOWED = ['admin','gestionnaire_stock','om_manager','chef_projet','directeur_operations',...DEMANDEURS_ROLES];
 if (!SORTIE_ALLOWED.includes(_user?.role) && !_user?.est_demandeur) {
   alert("Accès non autorisé."); window.location.href = "index.html";
 }
@@ -255,7 +255,7 @@ document.getElementById('app').innerHTML = `
           </div>
           <div class="form-footer">
             <button class="btn btn-ghost" onclick="resetForm()"><i class="ti ti-refresh"></i> Réinitialiser</button>
-            <button class="btn btn-red" id="btn-submit" onclick="submitSortie()"><i class="ti ti-check"></i> Valider la sortie</button>
+            <button class="btn btn-red" id="btn-submit" onclick="submitSortie()"><i class="ti ti-check"></i> Soumettre la demande</button>
           </div>
         </div>
 
@@ -680,58 +680,47 @@ async function submitSortie() {
 
   const summary = items.map(i => `${i.qty}×${i.nom}`).join(', ');
   const destLabel = sortieMode === 'sortie_site' ? items.map(i => i.site).join(', ') : 'stock base';
-  if (!confirm(`Confirmer la sortie de : ${summary} → ${destLabel} ?`)) return;
+  if (!confirm(`Soumettre la demande de sortie : ${summary} → ${destLabel} ?\n(Elle passera par validation S1 O&M → S2 Direction)`)) return;
 
   const btn = document.getElementById('btn-submit');
-  btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Enregistrement…';
+  btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> Envoi en cours…';
 
-  let errors = 0; let lastRef = '';
+  let errors = 0; let lastErr = '';
+  const baseNom = allBases.find(b => b.id === base)?.nom || base;
   for (const item of items) {
     try {
-      const res = await fetch(`${API}/api/mouvements`, {
+      const res = await fetch(`${API}/api/demandes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${_token}` },
         body: JSON.stringify({
-          type: 'sortie',
           materiel_id: item.id,
           materiel_nom: item.nom,
-          qte: item.qty,
-          responsable: _user.nom,
-          regional_manager: regionalManager,
-          beneficiaire,
-          base_id: base,
-          destination: sortieMode === 'sortie_site' ? item.site : allBases.find(b=>b.id===base)?.nom || base,
+          unite: item.unite || 'unité',
+          quantite: item.qty,
+          destination: sortieMode === 'sortie_site' ? item.site : baseNom,
           destination_type: sortieMode,
           base_destination_id: sortieMode === 'sortie_base' ? base : '',
+          base_id: base,
+          regional_manager: regionalManager,
+          beneficiaire,
           motif,
           observations: obs,
           bon: bon || '',
-          date: date ? new Date(date).toISOString() : new Date().toISOString(),
           societe: getSociete()
         })
       });
       const data = await res.json();
-      if (data.ok) {
-        lastRef = data.ref;
-        const lm = allMateriels.find(m => m.id === item.id);
-        if (lm) lm.qte = data.new_qte;
-      } else { errors++; }
-    } catch(e) { errors++; }
+      if (!data.ok) { errors++; lastErr = data.error || 'Erreur'; }
+    } catch(e) { errors++; lastErr = e.message; }
   }
 
-  btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> Valider la sortie';
+  btn.disabled = false; btn.innerHTML = '<i class="ti ti-check"></i> Soumettre la demande';
 
   if (errors === 0) {
-    showToast(`${items.length} sortie(s) enregistrée(s).`, 'success');
-    const baseNom = allBases.find(b => b.id === base)?.nom || base;
-    showFiche(items, {
-      bon, responsable: _user.nom, beneficiaire,
-      baseNom, sites: sortieMode === 'sortie_site' ? items.map(i=>i.site).join(', ') : 'Stock base', rm: regionalManager,
-      motif, obs
-    });
+    showToast(`${items.length} demande(s) soumise(s) — en attente de validation S1 (O&M).`, 'success');
     resetForm(); await loadData();
   } else {
-    showToast(`${errors} erreur(s) sur ${items.length} matériels.`, 'error');
+    showToast(`${errors} erreur(s) sur ${items.length} matériels${lastErr ? ' : ' + lastErr : ''}.`, 'error');
     await loadData();
   }
 }

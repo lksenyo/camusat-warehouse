@@ -39,9 +39,9 @@ const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
 const token = localStorage.getItem('camusat_token');
 const user  = JSON.parse(localStorage.getItem('camusat_user')||'null');
 if(!token||!user) window.location.href='login.html';
-if(!['chef_projet','directeur_operations','admin','gestionnaire_stock'].includes(user?.role)) window.location.href='index.html';
+if(!['om_manager','directeur_operations','admin','gestionnaire_stock'].includes(user?.role) && user?.email!=='eouedraogo@camusat.com') window.location.href='index.html';
 
-const ROLE_LABELS={admin:'Administrateur',gestionnaire_stock:'Gestionnaire de Stock',chef_projet:'Chef Projet ESCO (S1)',directeur_operations:'Directeur des Opérations (S2)'};
+const ROLE_LABELS={admin:'Administrateur',gestionnaire_stock:'Gestionnaire de Stock',chef_projet:'Chef Projet ESCO',om_manager:'O&M (S1)',directeur_operations:'Directeur des Opérations (S2)'};
 const STATUT_LABELS={
   en_attente_n1:{label:'En attente S1',  cls:'badge-attente'},
   en_attente_n2:{label:'En attente S2',  cls:'badge-attente'},
@@ -82,9 +82,9 @@ document.getElementById('app').innerHTML=`
               <div class="wf-dot"><i class="ti ti-check" style="font-size:12px;"></i></div>
               <div class="wf-label">Demande créée</div>
             </div>
-            <div class="wf-step ${user.role==='chef_projet'||user.role==='admin'?'active':'done'}" id="wf-s1">
+            <div class="wf-step ${user.role==='om_manager'||user.email==='eouedraogo@camusat.com'||user.role==='admin'?'active':'done'}" id="wf-s1">
               <div class="wf-dot">S1</div>
-              <div class="wf-label">Chef Projet</div>
+              <div class="wf-label">O&M (S1)</div>
             </div>
             <div class="wf-step ${user.role==='directeur_operations'?'active':''}" id="wf-s2">
               <div class="wf-dot">S2</div>
@@ -119,7 +119,7 @@ async function loadDemandes(){
     if(!data.ok){ handleUnauthorized(); return; }
     const demandes=data.demandes;
     const pending=demandes.filter(d=>
-      (user.role==='chef_projet'&&d.statut==='en_attente_n1')||
+      ((user.role==='om_manager'||user.email==='eouedraogo@camusat.com')&&d.statut==='en_attente_n1')||
       (user.role==='directeur_operations'&&d.statut==='en_attente_n2')||
       (user.role==='gestionnaire_stock'&&d.statut==='approuve')||
       user.role==='admin'
@@ -152,7 +152,7 @@ async function loadDemandes(){
           ${demandes.map(d=>{
             const st=STATUT_LABELS[d.statut]||{label:d.statut,cls:'badge-attente'};
             const canAct=
-              (user.role==='chef_projet'&&d.statut==='en_attente_n1')||
+              ((user.role==='om_manager'||user.email==='eouedraogo@camusat.com')&&d.statut==='en_attente_n1')||
               (user.role==='directeur_operations'&&d.statut==='en_attente_n2')||
               (user.role==='gestionnaire_stock'&&d.statut==='approuve')||
               (user.role==='admin'&&['en_attente_n1','en_attente_n2','approuve'].includes(d.statut));

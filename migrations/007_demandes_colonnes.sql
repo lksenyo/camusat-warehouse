@@ -1,0 +1,9 @@
+ALTER TABLE demandes_sortie ADD COLUMN unite TEXT DEFAULT 'unité';
+ALTER TABLE demandes_sortie ADD COLUMN beneficiaire TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN motif_rejet TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN destination_type TEXT DEFAULT 'sortie_site';
+ALTER TABLE demandes_sortie ADD COLUMN base_destination_id TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN base_id TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN regional_manager TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN observations TEXT DEFAULT '';
+ALTER TABLE demandes_sortie ADD COLUMN bon TEXT DEFAULT '';

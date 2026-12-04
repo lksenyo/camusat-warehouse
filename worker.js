@@ -8,7 +8,8 @@ var APP_URL    = "https://warehouse.camusatbf.com";
 var ROLES = {
   admin:                  "Administrateur",
   gestionnaire_stock:     "Gestionnaire de Stock",
-  chef_projet:            "Chef Projet ESCO (S1)",
+  chef_projet:            "Chef Projet ESCO",
+  om_manager:             "O&M (S1)",
   directeur_operations:   "Directeur des Opérations (S2)",
   fme:                    "FME",
   regional_manager:       "Régional Manager",
@@ -30,7 +31,7 @@ var PERMS_DEFS = {
 };
 
 var DEMANDEURS   = ["fme","regional_manager","backoffice","responsable_visibilite","superviseur_esco","pm_cm","rollout_manager"];
-var VALIDEURS_N1 = ["chef_projet"];
+var VALIDEURS_N1 = ["om_manager"];
 var VALIDEURS_N2 = ["directeur_operations"];
 var EXECUTANTS   = ["gestionnaire_stock"];
 
@@ -1212,31 +1213,46 @@ export default {
       if (path === "/api/demandes" && method === "POST") {
         const session = await getSession(getToken(request));
         if (!session) return err("Non authentifié.", 401);
-        const peutDemandar = DEMANDEURS.includes(session.role) || session.est_demandeur === 1 || hasPerm(session, "demandes");
-        if (!peutDemandar) return err("Vous n'avez pas le droit de créer des demandes.", 403);
+        if (session.role === "observateur") return err("Vous n'avez pas le droit de créer des demandes.", 403);
         const bodyD = await request.json();
-        const { materiel_id, materiel_nom, unite, quantite, destination, beneficiaire, motif,
-                destination_type, base_destination_id } = bodyD;
+        const {
+          materiel_id, materiel_nom, unite, quantite, destination, beneficiaire, motif,
+          destination_type, base_destination_id, base_id, regional_manager, observations, bon
+        } = bodyD;
         const destType = destination_type || "sortie_site";
-        // Pour sortie_site la destination est requise; pour sortie_base, destination = nom de la base
-        if (!materiel_id || !materiel_nom || !quantite) return err("Champs manquants.");
+        const qteNum = parseInt(quantite);
+        if (!materiel_id || !materiel_nom || !qteNum || qteNum <= 0) return err("Champs manquants ou quantité invalide.");
         if (destType === "sortie_site" && !destination) return err("Destination (site) requise.");
         if (destType === "sortie_base" && !destination) return err("Base de destination requise.");
+        const matCheck = await env.DB.prepare("SELECT qte, unite FROM materiels WHERE id=?").bind(materiel_id).first();
+        if (!matCheck) return err("Matériel introuvable.");
+        if (matCheck.qte < qteNum) return err(`Stock insuffisant : ${matCheck.qte} disponibles.`);
         const societeD = bodyD.societe || url.searchParams.get("societe") || "camusat";
+        const uniteVal = unite || matCheck.unite || "unité";
         const result = await env.DB.prepare(
-          "INSERT INTO demandes_sortie (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe, destination_type, base_destination_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
-        ).bind(materiel_id, materiel_nom, unite||"unité", quantite, session.uid, destination||"", beneficiaire||"", motif||"", societeD, destType, base_destination_id||"").run();
+          `INSERT INTO demandes_sortie
+            (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe, destination_type, base_destination_id, base_id, regional_manager, observations, bon)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).bind(
+          materiel_id, materiel_nom, uniteVal, qteNum, session.uid, destination||"", beneficiaire||"",
+          motif||"", societeD, destType, base_destination_id||"", base_id||"", regional_manager||"",
+          observations||"", bon||""
+        ).run();
         const demandeId = result.meta.last_row_id;
-        const demande   = { id: demandeId, materiel_nom, unite, quantite, destination, beneficiaire, motif };
-        const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE email='eouedraogo@camusat.com' AND actif=1 LIMIT 1").first();
+        const demande = { id: demandeId, materiel_nom, unite: uniteVal, quantite: qteNum, destination, beneficiaire, motif };
+        const s1 = await env.DB.prepare(
+          "SELECT * FROM utilisateurs WHERE (email='eouedraogo@camusat.com' OR role='om_manager') AND actif=1 ORDER BY CASE WHEN email='eouedraogo@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
+        ).first();
         if (s1) await mail(s1.email, `[Action requise] Demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeS1(demande, { nom: session.nom, role: session.role }, s1));
-        // Notify all gestionnaire_stock so they can start preparing
-        const gestionnaires = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1").all();
-        for (const g of gestionnaires.results) {
-          await mail(g.email, `🔔 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, g));
+        const gestNotif = await env.DB.prepare(
+          "SELECT * FROM utilisateurs WHERE email='icoulibaly@camusat.com' AND actif=1 LIMIT 1"
+        ).first();
+        if (gestNotif) {
+          await mail(gestNotif.email, `🔔 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
         }
         return json({ ok: true, id: demandeId, message: "Demande créée. Notifications envoyées." });
       }
+
 
       // ── GET /api/demandes ────────────────────────────
       if (path === "/api/demandes" && method === "GET") {
@@ -1252,7 +1268,8 @@ export default {
           LEFT JOIN utilisateurs v2 ON d.valideur_n2_id = v2.id
           WHERE d.societe=?`;
         const params = [societeGet];
-        if (estDemandeur && session.role !== "admin") { query += " AND d.demandeur_id = ?"; params.push(session.uid); }
+        const estSuperviseurOuExec = VALIDEURS_N1.includes(session.role) || VALIDEURS_N2.includes(session.role) || EXECUTANTS.includes(session.role) || session.role === "admin" || ["eouedraogo@camusat.com","amangane@camusat.com","icoulibaly@camusat.com"].includes(session.email);
+        if (estDemandeur && !estSuperviseurOuExec) { query += " AND d.demandeur_id = ?"; params.push(session.uid); }
         query += " ORDER BY d.cree_le DESC";
         const demandes = await env.DB.prepare(query).bind(...params).all();
         return json({ ok: true, demandes: demandes.results });
@@ -1272,52 +1289,103 @@ export default {
         if (isS1 && demande.statut === "en_attente_n1") {
           if (action === "rejeter") {
             await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n1_id=?, valide_n1_le=datetime("now"), motif_rejet=? WHERE id=?').bind("rejete", session.uid, motif_rejet||"", id).run();
-            await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S1", motif_rejet));
+            if (demandeur?.email) await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S1", motif_rejet));
             return json({ ok: true, message: "Demande rejetée." });
           }
           await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n1_id=?, valide_n1_le=datetime("now") WHERE id=?').bind("en_attente_n2", session.uid, id).run();
-          const s2 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='directeur_operations' AND actif=1 LIMIT 1").first();
+          const s2 = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE (email='amangane@camusat.com' OR role='directeur_operations') AND actif=1 ORDER BY CASE WHEN email='amangane@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
+          ).first();
           if (s2) await mail(s2.email, `[Validation S2] Demande #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailNouvelleDemandeS2(demande, demandeur, { nom: session.nom }, s2));
-          await mail(demandeur.email, `✓ Demande approuvée S1 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s1", "S1"));
+          if (demandeur?.email) await mail(demandeur.email, `✓ Demande approuvée S1 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s1", "S1"));
           return json({ ok: true, message: "Validé S1. Notifications envoyées." });
         }
 
-        if (VALIDEURS_N2.includes(session.role) && demande.statut === "en_attente_n2") {
+        const isS2 = VALIDEURS_N2.includes(session.role) || session.email === "amangane@camusat.com";
+        if (isS2 && demande.statut === "en_attente_n2") {
           if (action === "rejeter") {
             await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n2_id=?, valide_n2_le=datetime("now"), motif_rejet=? WHERE id=?').bind("rejete", session.uid, motif_rejet||"", id).run();
-            await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S2", motif_rejet));
+            if (demandeur?.email) await mail(demandeur.email, `❌ Demande rejetée — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "rejete", "S2", motif_rejet));
             return json({ ok: true, message: "Demande rejetée." });
           }
           await env.DB.prepare('UPDATE demandes_sortie SET statut=?, valideur_n2_id=?, valide_n2_le=datetime("now") WHERE id=?').bind("approuve", session.uid, id).run();
-          // Récupérer valideur N1 pour le bon de sortie
           const valideurN1 = demande.valideur_n1_id
             ? await env.DB.prepare("SELECT * FROM utilisateurs WHERE id=?").bind(demande.valideur_n1_id).first()
             : null;
-          // Envoyer le bon de sortie à TOUS les gestionnaires de stock
-          const gestionnaires = await env.DB.prepare("SELECT * FROM utilisateurs WHERE role='gestionnaire_stock' AND actif=1").all();
+          const gestFinal = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE email='icoulibaly@camusat.com' AND actif=1 LIMIT 1"
+          ).first();
           const bonHtml = emailBonDeSortie(demande, demandeur, valideurN1, { nom: session.nom });
-          for (const g of gestionnaires.results) {
-            await mail(g.email, `📋 Bon de sortie BS-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, bonHtml);
+          if (gestFinal) {
+            await mail(gestFinal.email, `📋 Bon de sortie BS-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, bonHtml);
           }
-          await mail(demandeur.email, `✓ Demande approuvée S2 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s2", "S2"));
-          return json({ ok: true, message: "Validé S2. Bon de sortie envoyé au gestionnaire." });
+          if (demandeur?.email) await mail(demandeur.email, `✓ Demande approuvée S2 — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "approuve_s2", "S2"));
+          return json({ ok: true, message: "Validé S2. Bon de sortie envoyé à icoulibaly@camusat.com." });
         }
 
-        if (EXECUTANTS.includes(session.role) && demande.statut === "approuve") {
-          await env.DB.prepare("UPDATE demandes_sortie SET statut=? WHERE id=?").bind("valide", id).run();
-          await mail(demandeur.email, `✅ Matériel sorti — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "valide", "GESTIONNAIRE"));
-          return json({ ok: true, message: "Demande exécutée. Demandeur notifié." });
+        const isExec = EXECUTANTS.includes(session.role) || session.email === "icoulibaly@camusat.com";
+        if (isExec && demande.statut === "approuve") {
+          const mat = await env.DB.prepare("SELECT * FROM materiels WHERE id=?").bind(demande.materiel_id).first();
+          if (!mat) return err("Matériel introuvable.");
+          const qteNum = parseInt(demande.quantite) || 0;
+          if (qteNum <= 0) return err("Quantité invalide.");
+          if (mat.qte < qteNum) return err(`Stock insuffisant : ${mat.qte} disponibles.`);
+
+          const newQte = mat.qte - qteNum;
+          const ref    = demande.bon || `BS-${String(demande.id).padStart(4,"0")}`;
+          const mvDate = new Date().toISOString().replace("T"," ").slice(0,19);
+          const socMov = demande.societe || "camusat";
+          const stmts  = [];
+
+          stmts.push(env.DB.prepare("UPDATE materiels SET qte=? WHERE id=?").bind(newQte, demande.materiel_id));
+
+          if (demande.base_id) {
+            const existingSb = await env.DB.prepare(
+              "SELECT id FROM stock_base WHERE base_id=? AND materiel_id=?"
+            ).bind(demande.base_id, demande.materiel_id).first();
+            if (existingSb) {
+              stmts.push(env.DB.prepare(
+                "UPDATE stock_base SET qte=qte+?, updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
+              ).bind(qteNum, demande.base_id, demande.materiel_id));
+            } else {
+              const sbId = crypto.randomUUID();
+              stmts.push(env.DB.prepare(
+                "INSERT INTO stock_base (id,base_id,materiel_id,materiel_nom,unite,qte,updated_at,societe) VALUES(?,?,?,?,?,?,datetime('now'),?)"
+              ).bind(sbId, demande.base_id, demande.materiel_id, demande.materiel_nom||mat.nom, demande.unite||mat.unite||"U", qteNum, socMov));
+            }
+          }
+
+          stmts.push(env.DB.prepare(
+            `INSERT INTO mouvements
+              (ref,type,date,materiel_id,materiel_nom,qte,responsable,regional_manager,
+               beneficiaire,base_id,destination,bon,motif,observations,statut,societe,demande_id)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+          ).bind(
+            ref, "sortie", mvDate, demande.materiel_id, demande.materiel_nom||mat.nom||"", qteNum,
+            session.nom||"", demande.regional_manager||"", demande.beneficiaire||"",
+            demande.base_id||"", demande.destination||"", ref, demande.motif||"",
+            demande.observations||"", "valide", socMov, demande.id
+          ));
+
+          stmts.push(env.DB.prepare("UPDATE demandes_sortie SET statut=? WHERE id=?").bind("valide", id));
+          await env.DB.batch(stmts);
+
+          if (demandeur?.email) await mail(demandeur.email, `✅ Matériel sorti — ${demande.materiel_nom}`, emailStatutDemandeur(demande, demandeur, "valide", "GESTIONNAIRE"));
+          return json({ ok: true, ref, new_qte: newQte, message: "Sortie exécutée et stock mis à jour." });
         }
 
-        if (DEMANDEURS.includes(session.role) && demande.statut === "rejete" && demande.demandeur_id === session.uid) {
+        if (demande.statut === "rejete" && demande.demandeur_id === session.uid) {
           await env.DB.prepare("UPDATE demandes_sortie SET statut=?, motif_rejet=NULL, valideur_n1_id=NULL, valide_n1_le=NULL, valideur_n2_id=NULL, valide_n2_le=NULL WHERE id=?").bind("en_attente_n1", id).run();
-          const s1 = await env.DB.prepare("SELECT * FROM utilisateurs WHERE email='eouedraogo@camusat.com' AND actif=1 LIMIT 1").first();
+          const s1 = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE (email='eouedraogo@camusat.com' OR role='om_manager') AND actif=1 ORDER BY CASE WHEN email='eouedraogo@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
+          ).first();
           if (s1) await mail(s1.email, `[Ressoumission] Demande #DEM-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, emailNouvelleDemandeS1(demande, demandeur, s1));
           return json({ ok: true, message: "Demande resoumise." });
         }
 
         return err("Action non autorisée.", 403);
       }
+
 
       // ── GET /api/stock-alerte (#38) ─────────────────────────────────────────
       if (path === "/api/stock-alerte" && method === "GET") {
@@ -1593,14 +1661,45 @@ export default {
         return json({ ok: true, demande: d, items: items.results });
       }
 
+      if (path === "/api/aktivco/techniciens" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const res = await env.DB.prepare("SELECT id, nom FROM techniciens ORDER BY nom").all();
+        return json({ ok: true, techniciens: res.results });
+      }
+
+      if (path === "/api/aktivco/superviseurs" && method === "GET") {
+        const sess = await getAKSession(request);
+        if (!sess) return err("Non authentifié.", 401);
+        const res = await env.DB.prepare("SELECT id, nom FROM aktivco_superviseurs WHERE actif=1 ORDER BY nom").all();
+        return json({ ok: true, superviseurs: res.results });
+      }
+
+      if (path === "/api/aktivco/superviseurs" && method === "POST") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const {nom} = await request.json();
+        if (!nom?.trim()) return err("Nom requis.", 400);
+        const r = await env.DB.prepare("INSERT INTO aktivco_superviseurs (nom) VALUES (?) RETURNING id").bind(nom.trim()).first();
+        return json({ ok: true, id: r.id });
+      }
+
+      if (/^\/api\/aktivco\/superviseurs\/\d+$/.test(path) && method === "DELETE") {
+        const sess = await getAKSession(request);
+        if (!sess || sess.role !== "admin") return err("Accès refusé.", 403);
+        const sid = path.split("/").pop();
+        await env.DB.prepare("UPDATE aktivco_superviseurs SET actif=0 WHERE id=?").bind(sid).run();
+        return json({ ok: true });
+      }
+
       if (path === "/api/aktivco/demandes" && method === "POST") {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);
         const body = await request.json();
-        const {lot, site_nom, projet_code, typology_id, items} = body;
+        const {lot, site_nom, projet_code, typology_id, beneficiaire_type, beneficiaire_id, beneficiaire_nom, items} = body;
         const r = await env.DB.prepare(
-          "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,statut,initiateur_id) VALUES (?,?,?,?,'en_attente_n1',?) RETURNING id"
-        ).bind(lot, site_nom, projet_code||null, typology_id||null, sess.id).first();
+          "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,beneficiaire_type,beneficiaire_id,beneficiaire_nom,statut,initiateur_id) VALUES (?,?,?,?,?,?,?,'en_attente_n1',?) RETURNING id"
+        ).bind(lot, site_nom, projet_code||null, typology_id||null, beneficiaire_type||null, beneficiaire_id ? String(beneficiaire_id) : null, beneficiaire_nom||null, sess.id).first();
         const did = r.id;
         // Insert items
         const stmts = items.map(it =>
@@ -1608,6 +1707,27 @@ export default {
         );
         if (stmts.length) await env.DB.batch(stmts);
         await env.DB.prepare("UPDATE aktivco_demandes SET date_soumission=datetime('now') WHERE id=?").bind(did).run();
+        // Notifier les validateurs N1
+        try {
+          const vn1s = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE role='validateur_n1' AND actif=1").all();
+          const ref = `AK-${String(did).padStart(4,"0")}`;
+          const sujet = `[AKTIVCO] Nouvelle demande ${ref} — Action requise`;
+          const htmlNotif = (dest) => `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px">
+            <h2 style="color:#003366">📋 Nouvelle demande de sortie ${ref}</h2>
+            <p>Bonjour <strong>${dest}</strong>,</p>
+            <p>Une nouvelle demande de sortie matériel AKTIVCO vient d'être soumise et nécessite votre validation.</p>
+            <table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fff;border-radius:8px;overflow:hidden">
+              <tr style="background:#003366;color:#fff"><th style="padding:10px;text-align:left" colspan="2">Détails de la demande</th></tr>
+              <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Réf.</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${ref}</td></tr>
+              <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Initiateur</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${sess.nom}</td></tr>
+              <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Site</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${site_nom||"-"}</td></tr>
+              <tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Projet</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${projet_code||"-"}</td></tr>
+              <tr><td style="padding:8px 12px"><strong>Bénéficiaire</strong></td><td style="padding:8px 12px">${beneficiaire_type||"-"} — ${beneficiaire_nom||"-"}</td></tr>
+            </table>
+            <p style="text-align:center"><a href="https://camusat-warehouse.pages.dev/aktivco-demandes.html" style="background:#f6ad55;color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Accéder à AKTIVCO →</a></p>
+          </div>`;
+          for (const v of (vn1s.results||[])) await mail(v.email, sujet, htmlNotif(v.nom));
+        } catch(e) {}
         return json({ ok: true, id: did });
       }
 
@@ -1618,20 +1738,46 @@ export default {
         const {action, commentaire} = await request.json(); // action: "approuver"|"rejeter"
         const d = await env.DB.prepare("SELECT * FROM aktivco_demandes WHERE id=?").bind(did).first();
         if (!d) return err("Demande introuvable.", 404);
+        const ref = `AK-${String(did).padStart(4,"0")}`;
 
         if (d.statut === "en_attente_n1" && sess.role === "validateur_n1") {
           if (action === "rejeter") {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='rejete',validateur_n1_id=?,commentaire_n1=?,date_validation_n1=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+            // Notifier l'initiateur du rejet
+            try {
+              const init = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE id=?").bind(d.initiateur_id).first();
+              if (init) await mail(init.email, `[AKTIVCO] Demande ${ref} rejetée (N1)`,
+                `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#c53030">❌ Demande ${ref} rejetée</h2><p>Votre demande a été rejetée par le validateur N1.</p><p><strong>Commentaire :</strong> ${commentaire||"—"}</p><p><a href="https://camusat-warehouse.pages.dev/aktivco-sortie.html" style="background:#f6ad55;color:#000;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Soumettre une nouvelle demande</a></p></div>`
+              );
+            } catch(e) {}
           } else {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='en_attente_final',validateur_n1_id=?,commentaire_n1=?,date_validation_n1=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+            // Notifier les validateurs finaux
+            try {
+              const vfs = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE role='validateur_final' AND actif=1").all();
+              const htmlVf = (dest) => `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#003366">✅ Demande ${ref} approuvée N1 — Validation finale requise</h2><p>Bonjour <strong>${dest}</strong>,</p><p>La demande ${ref} a été approuvée par le validateur N1 (<em>${sess.nom}</em>) et attend votre validation finale.</p><p style="text-align:center"><a href="https://camusat-warehouse.pages.dev/aktivco-demandes.html" style="background:#f6ad55;color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Valider dans AKTIVCO →</a></p></div>`;
+              for (const v of (vfs.results||[])) await mail(v.email, `[AKTIVCO] Demande ${ref} — Validation finale requise`, htmlVf(v.nom));
+            } catch(e) {}
           }
           return json({ ok: true });
         }
         if (d.statut === "en_attente_final" && sess.role === "validateur_final") {
           if (action === "rejeter") {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='rejete',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+            try {
+              const init = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE id=?").bind(d.initiateur_id).first();
+              if (init) await mail(init.email, `[AKTIVCO] Demande ${ref} rejetée (Final)`,
+                `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#c53030">❌ Demande ${ref} rejetée</h2><p>Votre demande a été rejetée par le validateur final.</p><p><strong>Commentaire :</strong> ${commentaire||"—"}</p></div>`
+              );
+            } catch(e) {}
           } else {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='approuve',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
+            // Notifier les gestionnaires
+            try {
+              const gests = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE role='gestionnaire' AND actif=1").all();
+              const htmlGest = (dest) => `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#276749">📦 Demande ${ref} approuvée — À exécuter</h2><p>Bonjour <strong>${dest}</strong>,</p><p>La demande ${ref} (Site: <strong>${d.site_nom||"—"}</strong>, Projet: <strong>${d.projet_code||"—"}</strong>) a été approuvée. Veuillez procéder à la sortie du matériel.</p><p style="text-align:center"><a href="https://camusat-warehouse.pages.dev/aktivco-demandes.html" style="background:#f6ad55;color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Exécuter dans AKTIVCO →</a></p></div>`;
+              for (const g of (gests.results||[])) await mail(g.email, `[AKTIVCO] Demande ${ref} — Sortie à effectuer`, htmlGest(g.nom));
+            } catch(e) {}
           }
           return json({ ok: true });
         }
@@ -1644,7 +1790,23 @@ export default {
         const did = path.split("/")[4];
         const d = await env.DB.prepare("SELECT * FROM aktivco_demandes WHERE id=? AND statut='approuve'").bind(did).first();
         if (!d) return err("Demande introuvable ou non approuvée.", 404);
+        const execBody = await request.json().catch(()=>({}));
+        const item_lots = Array.isArray(execBody.item_lots) ? execBody.item_lots : [];
+        if (item_lots.length) {
+          const lotStmts = item_lots.map(il =>
+            env.DB.prepare("UPDATE aktivco_demande_items SET lot=? WHERE id=? AND demande_id=?").bind(il.lot||null, il.item_id, Number(did))
+          );
+          await env.DB.batch(lotStmts);
+        }
         await env.DB.prepare("UPDATE aktivco_demandes SET statut='execute',gestionnaire_id=?,date_execution=datetime('now') WHERE id=?").bind(sess.id,did).run();
+        const ref = `AK-${String(did).padStart(4,"0")}`;
+        // Notifier l'initiateur de l'exécution
+        try {
+          const init = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE id=?").bind(d.initiateur_id).first();
+          if (init) await mail(init.email, `[AKTIVCO] ✅ Demande ${ref} exécutée — Matériel sorti`,
+            `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#276749">✅ Demande ${ref} exécutée</h2><p>Bonjour <strong>${init.nom}</strong>,</p><p>Votre demande de sortie matériel a été exécutée par le gestionnaire de stock.</p><table style="width:100%;border-collapse:collapse;margin:16px 0;background:#fff;border-radius:8px;overflow:hidden"><tr style="background:#003366;color:#fff"><th style="padding:10px;text-align:left" colspan="2">Récapitulatif</th></tr><tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Réf.</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${ref}</td></tr><tr><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0"><strong>Site</strong></td><td style="padding:8px 12px;border-bottom:1px solid #e2e8f0">${d.site_nom||"—"}</td></tr><tr><td style="padding:8px 12px"><strong>Projet</strong></td><td style="padding:8px 12px">${d.projet_code||"—"}</td></tr></table><p>Le matériel est disponible. Merci d'en accuser réception.</p></div>`
+          );
+        } catch(e) {}
         return json({ ok: true });
       }
 

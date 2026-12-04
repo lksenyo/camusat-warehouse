@@ -256,12 +256,13 @@ function renderSidebarAuth(activePage) {
   const user = getCurrentUser();
   const alertes = getAlertes().length;
   const isAdmin = user?.role === 'admin';
-  const isSuperviseur = ['chef_projet','directeur_operations'].includes(user?.role);
+  const isSuperviseur = ['om_manager','directeur_operations'].includes(user?.role) || user?.email === 'eouedraogo@camusat.com';
 
   const ROLE_LABELS_SIDEBAR = {
     admin:                   'Administrateur',
     gestionnaire_stock:      'Gestionnaire de Stock',
-    chef_projet:             'Chef Projet ESCO (S1)',
+    chef_projet:             'Chef Projet ESCO',
+    om_manager:              'O&M (S1)',
     directeur_operations:    'Directeur des Opérations (S2)',
     fme:                     'FME',
     regional_manager:        'Régional Manager',
