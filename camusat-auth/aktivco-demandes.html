@@ -84,6 +84,12 @@ tr:hover td{background:#1e2535}
 textarea{width:100%;padding:9px;background:#0f1117;border:1px solid #2d3748;border-radius:7px;color:#e2e8f0;font-size:.88rem;resize:vertical;margin-top:8px;outline:none}
 .action-row{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="topbar">
@@ -93,7 +99,7 @@ textarea{width:100%;padding:9px;background:#0f1117;border:1px solid #2d3748;bord
     <a href="/aktivco-materiels.html">Matériels</a>
     <a href="/aktivco-sortie.html" id="link-nouvelle" style="display:none">+ Nouvelle demande</a>
     <a href="/login.html" onclick="logout();return false;">Déconnexion</a>
-    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
+    
   </div>
 </div>
 

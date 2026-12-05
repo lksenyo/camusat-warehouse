@@ -76,6 +76,12 @@ tbody tr:hover td{background:#1e2535}
 .toast.err{background:#2d1515;color:#fc8181}
 .toast.show{opacity:1}
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="topbar">
@@ -87,7 +93,7 @@ tbody tr:hover td{background:#1e2535}
     <a href="/aktivco-materiels.html">Matériels</a>
     <a href="/aktivco-demandes.html">Tableau de bord</a>
     <a href="#" onclick="logout();return false;">Déconnexion</a>
-    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
+    
   </div>
 </div>
 

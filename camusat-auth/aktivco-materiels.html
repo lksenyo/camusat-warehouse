@@ -130,6 +130,12 @@ tbody tr:hover td{background:var(--surface2)}
 }
 .toast.err{background:#991b1b;color:#fef2f2}
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 
@@ -141,7 +147,7 @@ tbody tr:hover td{background:var(--surface2)}
     <a href="/aktivco-sortie.html" class="nav-link">+ Nouvelle demande</a>
     <a href="/aktivco-demandes.html" class="nav-link">Mes demandes</a>
     <a href="#" class="nav-link" onclick="logout();return false;">Déconnexion</a>
-    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
+    
   </div>
 </header>
 
