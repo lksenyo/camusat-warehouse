@@ -183,7 +183,7 @@ function renderTable() {
   const slice = filtered.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
   const totalQte = allMateriels.reduce((s,m) => s + (m.qte||0), 0);
 
-  const lbl = document.getElementById('count-label'); if(lbl) lbl.textContent = ;
+  const _lbl = document.getElementById("count-label"); if(_lbl) _lbl.textContent = `${total} matériel${total>1?'s':''} · ${totalQte} unités totales`;
 
   const tbody = document.getElementById('tbl-body');
   if (!slice.length) {
@@ -435,7 +435,7 @@ async function loadMateriels() {
     selModal.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
 
     renderTable();
-  } catch(e) {
+  } catch(e) { console.error("Erreur loadMateriels:", e);
     showToast('Erreur réseau. Vérifiez votre connexion.', 'error');
   }
 }
