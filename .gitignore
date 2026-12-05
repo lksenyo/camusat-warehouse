@@ -7,3 +7,5 @@
 # Sauvegardes locales D1
 backup_*.sql
 migrate_*.sql
+
+backups/

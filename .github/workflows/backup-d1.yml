@@ -1,0 +1,57 @@
+name: Sauvegarde quotidienne D1 (CAMUSAT Warehouse)
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # Tous les jours à 02h00 GMT
+  workflow_dispatch:       # Permet un lancement manuel depuis GitHub Actions
+
+permissions:
+  contents: read
+
+jobs:
+  backup-d1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer la config Wrangler
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Exporter et compresser camusat-stock-db
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          CI: "true"
+        run: |
+          DATE=$(date -u +"%Y-%m-%d_%H%M")
+          mkdir -p backup_out
+          SQL_FILE="backup_out/camusat-stock-db_${DATE}.sql"
+          ZIP_FILE="backup_out/camusat-stock-db_${DATE}.zip"
+
+          npx --yes wrangler@4 d1 export camusat-stock-db --remote --skip-confirmation --output="$SQL_FILE"
+          test -s "$SQL_FILE"
+
+          if [ -n "$BACKUP_PASSPHRASE" ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$SQL_FILE" -out "${SQL_FILE}.enc" -pass env:BACKUP_PASSPHRASE
+            rm -f "$SQL_FILE"
+            zip -j -9 "$ZIP_FILE" "${SQL_FILE}.enc"
+            rm -f "${SQL_FILE}.enc"
+          else
+            zip -j -9 "$ZIP_FILE" "$SQL_FILE"
+            rm -f "$SQL_FILE"
+          fi
+
+          echo "BACKUP_NAME=camusat-stock-db_${DATE}" >> "$GITHUB_ENV"
+          ls -lh "$ZIP_FILE"
+
+      - name: Archiver la sauvegarde (rétention 90 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: backup_out/*.zip
+          retention-days: 90
+          if-no-files-found: error
