@@ -1260,7 +1260,6 @@ export default {
           if (gestNotif) {
             await mail(gestNotif.email, `\uD83D\uDD14 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} \u2014 ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
           }
-        } — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
         }
         return json({ ok: true, id: demandeId, message: "Demande créée. Notifications envoyées." });
       }
