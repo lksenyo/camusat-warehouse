@@ -34,7 +34,7 @@ body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-heig
 .topbar-right a{color:#a0aec0;text-decoration:none;font-size:.85rem}.topbar-right a:hover{color:#f6ad55}
 .main{max-width:1100px;margin:28px auto;padding:0 16px}
 /* Stats */
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
 .stat-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:10px;padding:16px;text-align:center}
 .stat-card .num{font-size:2rem;font-weight:700;line-height:1}
 .stat-card .lbl{font-size:.75rem;color:#718096;margin-top:4px}
@@ -101,7 +101,6 @@ textarea{width:100%;padding:9px;background:#0f1117;border:1px solid #2d3748;bord
   <!-- Stats -->
   <div class="stats">
     <div class="stat-card"><div class="num" id="s-total" style="color:#e2e8f0">—</div><div class="lbl">Total</div></div>
-    <div class="stat-card"><div class="num" id="s-n1" style="color:#f6e05e">—</div><div class="lbl">En att. N1</div></div>
     <div class="stat-card"><div class="num" id="s-fin" style="color:#63b3ed">—</div><div class="lbl">En att. Final</div></div>
     <div class="stat-card"><div class="num" id="s-app" style="color:#68d391">—</div><div class="lbl">Approuvées</div></div>
     <div class="stat-card"><div class="num" id="s-exec" style="color:#9ae6b4">—</div><div class="lbl">Exécutées</div></div>
@@ -199,7 +198,6 @@ async function loadDemandes(){
 
 function renderStats(){
   document.getElementById("s-total").textContent = demandes.length;
-  document.getElementById("s-n1").textContent = demandes.filter(d=>d.statut==="en_attente_n1").length;
   document.getElementById("s-fin").textContent = demandes.filter(d=>d.statut==="en_attente_final").length;
   document.getElementById("s-app").textContent = demandes.filter(d=>d.statut==="approuve").length;
   document.getElementById("s-exec").textContent = demandes.filter(d=>d.statut==="execute").length;
