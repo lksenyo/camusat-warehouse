@@ -54,8 +54,8 @@ async function init() {
     const articles = Array.isArray(dArt) ? dArt : (dArt.articles || dArt.data || []);
     const demandes = Array.isArray(dDem) ? dDem : (dDem.demandes || dDem.data || []);
 
-    const totalQte = articles.reduce((s, a) => s + Number(a.stock ?? a.qte ?? a.quantite ?? 0), 0);
-    const ruptures = articles.filter(a => Number(a.stock ?? a.qte ?? a.quantite ?? 0) <= 0).length;
+    const totalQte = articles.reduce((s, a) => s + Number(a.qte_total ?? a.stock ?? a.qte ?? a.quantite ?? 0), 0);
+    const ruptures = articles.filter(a => Number(a.qte_total ?? a.stock ?? a.qte ?? a.quantite ?? 0) <= 0).length;
 
     document.getElementById('k-art').textContent = articles.length;
     document.getElementById('k-qte').textContent = totalQte.toLocaleString('fr-FR');
