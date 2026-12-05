@@ -320,8 +320,8 @@ function showSuggestions(q) {
   if (!matches.length) { box.style.display = 'none'; return; }
   box.innerHTML = matches.map(m => {
     const status = getStockStatus(m);
-    const hl = txt => (txt||'').replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), x => `<mark style="background:rgba(227,30,36,.25);color:var(--red);border-radius:2px;">${x}</mark>`);
-    return `<div onclick="selectSuggestion('${m.id}')" style="
+    const hl = txt => esc(txt||'').replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi'), x => `<mark style="background:rgba(227,30,36,.25);color:var(--red);border-radius:2px;">${x}</mark>`);
+    return `<div onclick="selectSuggestion('${esc(m.id)}')" style="
       padding:8px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;
       border-bottom:1px solid var(--border);transition:background .1s;
     " onmouseover="this.style.background='var(--bg-hover)'" onmouseout="this.style.background=''">
