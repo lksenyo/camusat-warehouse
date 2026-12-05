@@ -517,14 +517,38 @@ async function loadBases() {
   } catch (e) {}
 }
 
+function updateSiteInputMode(focusManual) {
+  const lot = document.getElementById("lot")?.value || "";
+  const sel = document.getElementById("site_select");
+  const inp = document.getElementById("site_manuel_input");
+  if (!sel || !inp) return;
+  if (lot === "OG") {
+    sel.style.display = "none";
+    inp.style.display = "block";
+    inp.style.marginTop = "0";
+    inp.placeholder = "Nom du nouveau site (enregistré automatiquement)";
+    if (focusManual) inp.focus();
+  } else {
+    sel.style.display = "block";
+    if (sel.value === "__NEW__") {
+      inp.style.display = "block";
+      inp.style.marginTop = "6px";
+      inp.placeholder = "Ex: SITE_NOUVEAU_001";
+      if (focusManual) inp.focus();
+    } else {
+      inp.style.display = "none";
+      inp.value = "";
+    }
+  }
+}
+
 async function onBaseChange() {
   const baseId = document.getElementById("base_select").value;
   const siteSel = document.getElementById("site_select");
-  const inp = document.getElementById("site_manuel_input");
   siteSel.innerHTML = '<option value="">Chargement...</option>';
-  if (inp) { inp.style.display = "none"; inp.value = ""; }
   if (!baseId) {
     siteSel.innerHTML = '<option value="">— Sélectionner d\'abord une base —</option>';
+    updateSiteInputMode(false);
     return;
   }
   try {
@@ -543,16 +567,11 @@ async function onBaseChange() {
   } catch (e) {
     siteSel.innerHTML = '<option value="">Erreur de chargement</option>';
   }
+  updateSiteInputMode(false);
 }
 
 function onSiteSelectChange() {
-  const sel = document.getElementById("site_select");
-  const inp = document.getElementById("site_manuel_input");
-  if (sel && sel.value === "__NEW__") {
-    if (inp) { inp.style.display = "block"; inp.focus(); }
-  } else {
-    if (inp) { inp.style.display = "none"; inp.value = ""; }
-  }
+  updateSiteInputMode(true);
 }
 loadBases();
 
@@ -598,6 +617,7 @@ async function onLotChange(){
   items = []; replaceIndex = -1;
   updateReplaceBanner(); renderTable();
   document.getElementById("typo-wrap").style.display = lot === "OG" ? "block" : "none";
+  updateSiteInputMode(lot === "OG");
   document.getElementById("typo-hint").textContent = "";
   document.getElementById("typology_id").value = "";
   if (!lot){ renderCatalogEmpty("Sélectionnez un projet<br>pour afficher le catalogue"); return; }
@@ -787,13 +807,15 @@ function catalogClick(id, libelle, unite){
 // ── Submit ─────────────────────────────────────────────
 async function soumettre(){
   const lot    = document.getElementById("lot").value;
+  const base_id = document.getElementById("base_select")?.value || "";
   const siteSel = document.getElementById("site_select");
-  const site = (siteSel && siteSel.value === "__NEW__")
+  const site = (lot === "OG" || (siteSel && siteSel.value === "__NEW__"))
     ? (document.getElementById("site_manuel_input")?.value.trim() || "")
     : (siteSel ? siteSel.value.trim() : "");
   const projet = document.getElementById("projet_code").value.trim();
   const typo   = document.getElementById("typology_id").value;
   if (!lot)  return showMsg("Veuillez sélectionner un projet.", false);
+  if (!base_id) return showMsg("Veuillez sélectionner une base Camusat.", false);
   if (!site) return showMsg("Veuillez saisir le nom du site.", false);
   if (lot==="OG" && !typo) return showMsg("Veuillez sélectionner une typologie.", false);
   if (!items.length) return showMsg("Ajoutez au moins un matériel.", false);
@@ -816,7 +838,7 @@ async function soumettre(){
     const r = await fetch(`${API}/api/aktivco/demandes`,{
       method:"POST", headers:auth(),
       body:JSON.stringify({
-        lot, site_nom:site, projet_code:projet||null,
+        lot, base_id:base_id||null, site_nom:site, projet_code:projet||null,
         typology_id:typo||null,
         beneficiaire_type:benef_type, beneficiaire_id:benef_id||null, beneficiaire_nom:benef_nom,
         items:items.map(it=>({article_id:it.article_id,libelle:it.libelle,quantite:it.quantite,unite:it.unite}))

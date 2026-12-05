@@ -1807,10 +1807,23 @@ export default {
         const sess = await getAKSession(request);
         if (!sess) return err("Non authentifié.", 401);
         const body = await request.json();
-        const {lot, site_nom, projet_code, typology_id, beneficiaire_type, beneficiaire_id, beneficiaire_nom, items} = body;
+        const {lot, base_id, site_nom, projet_code, typology_id, beneficiaire_type, beneficiaire_id, beneficiaire_nom, items} = body;
+        const siteClean = (site_nom || "").trim();
+        if (siteClean && base_id) {
+          try {
+            const baseOk = await env.DB.prepare("SELECT id FROM bases WHERE id=?").bind(base_id).first();
+            if (baseOk) {
+              const siteEx = await env.DB.prepare("SELECT id FROM sites WHERE LOWER(nom)=LOWER(?) AND base_id=?").bind(siteClean, base_id).first();
+              if (!siteEx) {
+                const newSiteId = "site_" + Date.now().toString(36);
+                await env.DB.prepare("INSERT INTO sites (id, nom, base_id) VALUES (?, ?, ?)").bind(newSiteId, siteClean, base_id).run();
+              }
+            }
+          } catch (e) {}
+        }
         const r = await env.DB.prepare(
           "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,beneficiaire_type,beneficiaire_id,beneficiaire_nom,statut,initiateur_id) VALUES (?,?,?,?,?,?,?,'en_attente_n1',?) RETURNING id"
-        ).bind(lot, site_nom, projet_code||null, typology_id||null, beneficiaire_type||null, beneficiaire_id ? String(beneficiaire_id) : null, beneficiaire_nom||null, sess.id).first();
+        ).bind(lot, siteClean, projet_code||null, typology_id||null, beneficiaire_type||null, beneficiaire_id ? String(beneficiaire_id) : null, beneficiaire_nom||null, sess.id).first();
         const did = r.id;
         // Insert items
         const stmts = items.map(it =>
