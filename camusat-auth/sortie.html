@@ -105,6 +105,12 @@
   .fiche-no-print { display:none !important; }
 }
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="app" id="app"></div>

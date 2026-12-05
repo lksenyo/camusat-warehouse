@@ -89,6 +89,12 @@
 .vt-btn { background:transparent; border:none; padding:7px 12px; cursor:pointer; color:var(--text-muted); font-size:15px; transition:all .15s; }
 .vt-btn.active { background:var(--red); color:#fff; }
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="app" id="app"></div>

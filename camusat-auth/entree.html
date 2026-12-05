@@ -128,6 +128,12 @@
 .mat-basket-empty { padding:12px; text-align:center; color:var(--text-muted); font-size:12px;
                     border:1px dashed var(--border); border-radius:8px; }
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="app" id="app"></div>

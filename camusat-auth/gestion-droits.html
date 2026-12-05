@@ -64,6 +64,12 @@ input:disabled + .slider           { opacity:.45; cursor:not-allowed; }
                   color:var(--success); opacity:0; transition:opacity .3s; }
 .save-indicator.show { opacity:1; }
 </style>
+
+<script>
+localStorage.setItem('theme', 'light');
+document.documentElement.classList.remove('dark');
+document.documentElement.setAttribute('data-theme', 'light');
+</script>
 </head>
 <body>
 <div class="app" id="app"></div>
