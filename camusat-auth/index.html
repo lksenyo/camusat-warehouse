@@ -265,7 +265,7 @@ async function loadDashboard() {
     document.getElementById('top5-dash').innerHTML = top5.length
       ? top5.map((t,i)=>`
           <div class="top5-item">
-            <div class="top5-label"><span>${i+1}. ${t.materiel_nom}</span><strong>${t.total} u.</strong></div>
+            <div class="top5-label"><span>${i+1}. ${esc(t.materiel_nom)}</span><strong>${t.total} u.</strong></div>
             <div class="top5-bar"><div class="top5-fill" style="width:${Math.round(t.total/mx*100)}%"></div></div>
           </div>`).join('')
       : '<div class="empty-state" style="padding:20px;"><p>Aucune sortie ce mois</p></div>';
@@ -281,7 +281,7 @@ async function loadDashboard() {
           const manque = m.manque > 0 ? ` · Manque: <strong>${m.manque}</strong>` : '';
           return `<div class="alert-row" onclick="window.location.href='materiels.html'">
             <div class="al-dot ${l}"></div>
-            <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">Réf: ${m.ref||'—'} · Seuil: ${m.seuil}${manque}</div></div>
+            <div class="al-info"><div class="al-name">${esc(m.nom)}</div><div class="al-sub">Réf: ${esc(m.ref||'—'} · Seuil: ${m.seuil}${manque}</div></div>
             <div class="al-qty ${l}">${m.qte} ${m.unite||'U'}</div>
           </div>`;}).join('')+'</div>';
   }
@@ -296,7 +296,7 @@ async function loadDashboard() {
           const ds  = d?d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
           return `<div class="mv-row">
             <div class="mv-type ${out?'out':'in'}"><i class="ti ${out?'ti-arrow-up-circle':'ti-arrow-down-circle'}"></i></div>
-            <div class="mv-info"><div class="mv-nom">${mv.materiel_nom||'—'}</div><div class="mv-sub">${ds} · ${mv.beneficiaire||mv.responsable||'—'}</div></div>
+            <div class="mv-info"><div class="mv-nom">${esc(mv.materiel_nom||'—')}</div><div class="mv-sub">${esc(ds)} · ${esc(mv.beneficiaire||mv.responsable||'—'}</div></div>
             <div class="mv-qty ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</div>
           </div>`;}).join('');
   }
