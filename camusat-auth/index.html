@@ -281,7 +281,7 @@ async function loadDashboard() {
           const manque = m.manque > 0 ? ` · Manque: <strong>${m.manque}</strong>` : '';
           return `<div class="alert-row" onclick="window.location.href='materiels.html'">
             <div class="al-dot ${l}"></div>
-            <div class="al-info"><div class="al-name">${esc(m.nom)}</div><div class="al-sub">Réf: ${esc(m.ref||'—'} · Seuil: ${m.seuil}${manque}</div></div>
+            <div class="al-info"><div class="al-name">${esc(m.nom)}</div><div class="al-sub">Réf: ${esc(m.ref || "—")} · Seuil: ${m.seuil}${manque}</div></div>
             <div class="al-qty ${l}">${m.qte} ${m.unite||'U'}</div>
           </div>`;}).join('')+'</div>';
   }
