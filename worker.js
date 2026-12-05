@@ -656,7 +656,7 @@ export default {
         try {
           await env.DB.prepare("INSERT INTO utilisateurs (nom, email, mot_de_passe, role, premier_connexion, permissions) VALUES (?, ?, ?, ?, 1, ?)").bind(nom, email, hashedPass, role, permsJson).run();
           return json({ ok: true, message: "Utilisateur créé. Email de bienvenue envoyé." });
-        } catch(e) { return err("Email déjà utilisé."); }
+        } catch(e) { return err(String(e?.message || e).includes("UNIQUE") ? "Email déjà utilisé." : "Erreur création utilisateur : " + (e?.message || e)); }
       }
 
       // ── POST /api/admin/resend-bienvenue ─────────────
