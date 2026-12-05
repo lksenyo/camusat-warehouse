@@ -709,12 +709,12 @@ function renderTable(){
   }
   tbody.innerHTML = items.map((it,i)=>`
     <tr>
-      <td class="td-ref">${it.article_id}</td>
-      <td class="td-name">${it.libelle}</td>
+      <td class="td-ref">${esc(it.article_id)}</td>
+      <td class="td-name">${esc(it.libelle)}</td>
       <td><input class="qty-inp" type="number" min="0" step="any"
         value="${it.quantite}"
         onchange="items[${i}].quantite=+this.value"></td>
-      <td class="td-unit">${it.unite||''}</td>
+      <td class="td-unit">${esc(it.unite||'')}</td>
       <td>
         <div class="btn-row">
           <button class="icon-btn rep${replaceIndex===i?' active':''}"
@@ -799,8 +799,8 @@ function renderCatalog(articles){
           <div class="art-item" onclick="catalogClick('${esc(a.id)}','${esc(a.libelle)}','${esc(a.unite||"U")}')">
             <div class="art-info">
               <div class="art-ref">${a.id}</div>
-              <div class="art-name" title="${escAttr(a.libelle)}">${a.libelle}</div>
-              ${a.unite?`<div class="art-unit">${a.unite}</div>`:''}
+              <div class="art-name" title="${escAttr(a.libelle)}">${esc(a.libelle)}</div>
+              ${a.unite?`<div class="art-unit">${esc(a.unite)}</div>`:''}
             </div>
             <div class="art-action">${icon}</div>
           </div>

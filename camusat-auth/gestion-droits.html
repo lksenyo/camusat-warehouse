@@ -291,8 +291,8 @@ function renderUserRow(u) {
         <div class="user-cell">
           <div class="u-avatar">${initials}</div>
           <div>
-            <div class="u-nom">${u.nom} ${isAdmin ? '<span class="badge-admin">ADMIN</span>' : ''}</div>
-            <div class="u-role">${roleLabel(u.role)} · ${u.email||''}</div>
+            <div class="u-nom">${esc(u.nom)} ${isAdmin ? '<span class="badge-admin">ADMIN</span>' : ''}</div>
+            <div class="u-role">${esc(roleLabel(u.role))} · ${esc(u.email||'')}</div>
           </div>
         </div>
       </td>
@@ -432,7 +432,7 @@ async function loadAkUsers() {
   try {
     const r = await fetch(`${API}/api/admin/aktivco-acces`, { headers: { 'Authorization': `Bearer ${_token}` } });
     const d = await r.json();
-    if (!d.ok) { document.getElementById('ak-table-wrap').innerHTML = `<p style="color:var(--red);padding:20px;">${d.error}</p>`; return; }
+    if (!d.ok) { document.getElementById('ak-table-wrap').innerHTML = `<p style="color:var(--red);padding:20px;">${esc(d.error)}</p>`; return; }
     akUsers = d.users;
     renderAkTable();
   } catch(e) {
@@ -462,8 +462,8 @@ function renderAkTable() {
           <tr>
             <td>
               <div class="user-cell">
-                <div class="u-avatar">${u.nom.charAt(0).toUpperCase()}</div>
-                <div><div class="u-nom">${u.nom}</div><div class="u-role">${u.email}</div></div>
+                <div class="u-avatar">${esc(u.nom.charAt(0).toUpperCase())}</div>
+                <div><div class="u-nom">${esc(u.nom)}</div><div class="u-role">${esc(u.email)}</div></div>
               </div>
             </td>
             <td><span style="font-size:.8rem;color:var(--text-muted);">${u.role_camusat||'—'}</span></td>
@@ -480,11 +480,11 @@ function renderAkTable() {
                 : '<span style="color:#6b7280;font-size:.82rem;">—</span>'}
             </td>
             <td style="text-align:center;">
-              <button onclick="openAkModal(${u.id},'${u.nom.replace(/'/g,"\\'")}'${u.role_aktivco?`,'${u.role_aktivco}',${u.aktivco_actif}`:''})" style="padding:4px 12px;background:#2d3748;border:none;border-radius:6px;color:#e2e8f0;cursor:pointer;font-size:.8rem;">
+              <button onclick="openAkModal(${u.id},'${esc(u.nom.replace(/\\/g,"\\\\").replace(/'/g,"\\'"))}'${u.role_aktivco?`,'${esc(u.role_aktivco)}',${u.aktivco_actif}`:''})" style="padding:4px 12px;background:#2d3748;border:none;border-radius:6px;color:#e2e8f0;cursor:pointer;font-size:.8rem;">
                 <i class="ti ti-edit"></i> ${u.role_aktivco ? 'Modifier' : 'Accorder'}
               </button>
               ${u.role_aktivco && u.aktivco_actif == 1 ? `
-              <button onclick="revokeAkAcces(${u.id},'${u.nom.replace(/'/g,"\\'")}')" style="margin-left:4px;padding:4px 10px;background:none;border:1px solid #7f1d1d;border-radius:6px;color:#ef4444;cursor:pointer;font-size:.8rem;">
+              <button onclick="revokeAkAcces(${u.id},'${esc(u.nom.replace(/\\/g,"\\\\").replace(/'/g,"\\'"))}')" style="margin-left:4px;padding:4px 10px;background:none;border:1px solid #7f1d1d;border-radius:6px;color:#ef4444;cursor:pointer;font-size:.8rem;">
                 <i class="ti ti-ban"></i> Révoquer
               </button>` : ''}
             </td>

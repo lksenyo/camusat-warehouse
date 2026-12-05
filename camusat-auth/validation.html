@@ -157,25 +157,25 @@ async function loadDemandes(){
               (user.role==='gestionnaire_stock'&&d.statut==='approuve')||
               (user.role==='admin'&&['en_attente_n1','en_attente_n2','approuve'].includes(d.statut));
             const isExec=d.statut==='approuve'&&(user.role==='gestionnaire_stock'||user.role==='admin');
-            return`<tr data-statut="${d.statut}" data-search="${(d.materiel_nom||'').toLowerCase()} ${(d.demandeur_nom||'').toLowerCase()} ${(d.destination||'').toLowerCase()}">
+            return`<tr data-statut="${esc(d.statut)}" data-search="${esc((d.materiel_nom||'').toLowerCase())} ${esc((d.demandeur_nom||'').toLowerCase())} ${esc((d.destination||'').toLowerCase())}">
               <td>
                 <div class="ref-num">#DEM-${String(d.id).padStart(4,'0')}</div>
                 <div class="ref-date">${fmtShort(d.cree_le)}</div>
               </td>
               <td>
-                <div class="prod-name">${d.materiel_nom||'—'}</div>
+                <div class="prod-name">${esc(d.materiel_nom||'—')}</div>
                 <div class="prod-ref">${d.materiel_id||''}</div>
               </td>
               <td class="qty-out">−${d.quantite}</td>
               <td>
                 <div class="person-cell">
-                  <div class="av av-blue">${(d.demandeur_nom||'?').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}</div>
-                  <div class="person-name">${d.demandeur_nom||'—'}</div>
+                  <div class="av av-blue">${esc((d.demandeur_nom||'?').split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase())}</div>
+                  <div class="person-name">${esc(d.demandeur_nom||'—')}</div>
                 </div>
               </td>
               <td>
-                <div class="dest-main">${(d.destination||'—').split('—')[0]?.trim()}</div>
-                ${d.beneficiaire?`<div class="dest-sub">${d.beneficiaire}</div>`:''}
+                <div class="dest-main">${esc((d.destination||'—').split('—')[0]?.trim())}</div>
+                ${d.beneficiaire?`<div class="dest-sub">${esc(d.beneficiaire)}</div>`:''}
               </td>
               <td>
                 <span class="badge ${st.cls}">${st.label}</span>
