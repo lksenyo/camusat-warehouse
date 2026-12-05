@@ -9,3 +9,6 @@ backup_*.sql
 migrate_*.sql
 
 backups/
+*.xlsx
+*.xlsm
+*.docx
