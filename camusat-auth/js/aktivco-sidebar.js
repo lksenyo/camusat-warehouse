@@ -227,47 +227,6 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
     }
   });
 })();
-
-// __AKTIVCO_ROLE_GUARD_START__
-(function () {
-  function applyAktivcoMenuPermissions() {
-    try {
-      const akUser = JSON.parse(localStorage.getItem('aktivco_user') || '{}');
-      const cmUser = JSON.parse(localStorage.getItem('camusat_user') || localStorage.getItem('user') || '{}');
-      const roles = [akUser.role, cmUser.role]
-        .filter(Boolean)
-        .map(r => String(r).toLowerCase());
-
-      const isAdmin = roles.some(r => r.includes('admin'));
-      const isGestOrAdmin = isAdmin || roles.some(r => r.includes('gestionnaire'));
-
-      if (!isGestOrAdmin) {
-        document.querySelectorAll('a[href*="aktivco-entree.html"], a[href*="aktivco-import.html"]').forEach(el => {
-          el.style.display = 'none';
-        });
-      }
-
-      if (!isAdmin) {
-        document.querySelectorAll('a[href*="aktivco-admin.html"]').forEach(el => {
-          el.style.display = 'none';
-          const prev = el.previousElementSibling;
-          if (prev && prev.textContent && prev.textContent.trim().toUpperCase() === 'ADMINISTRATION') {
-            prev.style.display = 'none';
-          }
-        });
-        document.querySelectorAll('*').forEach(el => {
-          if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === 'ADMINISTRATION') {
-            el.style.display = 'none';
-          }
-        });
-      }
-    } catch (e) {}
-  }
-  applyAktivcoMenuPermissions();
-  document.addEventListener('DOMContentLoaded', applyAktivcoMenuPermissions);
-  setTimeout(applyAktivcoMenuPermissions, 150);
-})();
-// __AKTIVCO_ROLE_GUARD_END__
 // __AKTIVCO_LOGO_SIZE_START__
 (function () {
   if (document.getElementById('ak-logo-size-style')) return;
@@ -286,3 +245,83 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
   document.head.appendChild(st);
 })();
 // __AKTIVCO_LOGO_SIZE_END__
+// __AKTIVCO_ROLE_GUARD_START__
+(function () {
+  const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+  const MAP = {
+    sortie: 'a[href*="aktivco-sortie.html"]',
+    catalogue: 'a[href*="aktivco-materiels.html"]',
+    retour: 'a[href*="aktivco-entree.html"]',
+    import_stock: 'a[href*="aktivco-import.html"]',
+    historique: 'a[href*="aktivco-historique.html"]',
+    statistiques: 'a[href*="aktivco-stats.html"]',
+    validations: 'a[href*="aktivco-validations.html"]'
+  };
+
+  function injectDroitsLink() {
+    if (document.querySelector('a[href*="aktivco-droits.html"]')) return;
+    const adminLink = document.querySelector('a[href*="aktivco-admin.html"]');
+    if (!adminLink) return;
+    const clone = adminLink.cloneNode(true);
+    clone.setAttribute('href', 'aktivco-droits.html');
+    const isCurrent = window.location.pathname.toLowerCase().includes('aktivco-droits.html');
+    clone.classList.toggle('active', isCurrent);
+    if (isCurrent) adminLink.classList.remove('active');
+    const span = clone.querySelector('span');
+    if (span) {
+      span.textContent = "Droits d'accès";
+    } else {
+      clone.textContent = "Droits d'accès";
+    }
+    adminLink.insertAdjacentElement('afterend', clone);
+  }
+
+  function applyMenuVisibility(droits, isAdmin) {
+    Object.keys(MAP).forEach(key => {
+      const allowed = isAdmin || (droits && Number(droits[key]) === 1);
+      document.querySelectorAll(MAP[key]).forEach(el => {
+        el.style.display = allowed ? '' : 'none';
+      });
+    });
+
+    if (!isAdmin) {
+      document.querySelectorAll('a[href*="aktivco-admin.html"], a[href*="aktivco-droits.html"]').forEach(el => {
+        el.style.display = 'none';
+      });
+      document.querySelectorAll('*').forEach(el => {
+        if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === 'ADMINISTRATION') {
+          el.style.display = 'none';
+        }
+      });
+    }
+  }
+
+  async function syncAktivcoPermissions() {
+    injectDroitsLink();
+    try {
+      const akUser = JSON.parse(localStorage.getItem('aktivco_user') || '{}');
+      const cmUser = JSON.parse(localStorage.getItem('camusat_user') || localStorage.getItem('user') || '{}');
+      const roles = [akUser.role, cmUser.role].filter(Boolean).map(r => String(r).toLowerCase());
+      const localAdmin = roles.some(r => r.includes('admin'));
+
+      const cached = JSON.parse(localStorage.getItem('aktivco_my_droits') || 'null');
+      if (cached) applyMenuVisibility(cached.droits, cached.is_admin || localAdmin);
+
+      const tok = localStorage.getItem('aktivco_token') || localStorage.getItem('camusat_token') || localStorage.getItem('token');
+      if (!tok) return;
+
+      const res = await fetch(`${API}/api/aktivco/droits/me`, { headers: { Authorization: `Bearer ${tok}` } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok) {
+        localStorage.setItem('aktivco_my_droits', JSON.stringify({ is_admin: !!data.is_admin, droits: data.droits }));
+        applyMenuVisibility(data.droits, !!data.is_admin || localAdmin);
+      }
+    } catch (e) {}
+  }
+
+  syncAktivcoPermissions();
+  document.addEventListener('DOMContentLoaded', syncAktivcoPermissions);
+  setTimeout(syncAktivcoPermissions, 200);
+})();
+// __AKTIVCO_ROLE_GUARD_END__

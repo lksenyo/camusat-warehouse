@@ -1507,6 +1507,100 @@ export default {
         return new Response(null,{status:204,headers:getCORS(request)});
       }
 
+      
+      // __AKTIVCO_DROITS_ROUTES_START__
+      if (path === "/api/aktivco/droits/me" || path === "/api/aktivco/droits" || /^\/api\/aktivco\/droits\/\d+$/.test(path)) {
+        const corsH = { ...getCORS(request), "Content-Type": "application/json" };
+        const authH = request.headers.get("Authorization") || "";
+        const tok = authH.replace(/^Bearer\s+/i, "").trim();
+        if (!tok) return new Response(JSON.stringify({ ok: false, error: "Non authentifié" }), { status: 401, headers: corsH });
+
+        let caller = await env.DB.prepare(
+          "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+        ).bind(tok).first();
+
+        if (!caller) {
+          caller = await env.DB.prepare(
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN sessions s ON s.utilisateur_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.id=? AND s.expire_le>datetime('now') AND u.actif=1"
+          ).bind(tok).first();
+        }
+        if (!caller) {
+          caller = await env.DB.prepare(
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, u.role AS ak_role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+          ).bind(tok).first();
+        }
+        if (!caller) return new Response(JSON.stringify({ ok: false, error: "Session invalide" }), { status: 401, headers: corsH });
+
+        const isAdmin = String(caller.ak_role || "").toLowerCase().includes("admin") || String(caller.cm_role || "").toLowerCase().includes("admin");
+
+        // GET /api/aktivco/droits/me
+        if (method === "GET" && path === "/api/aktivco/droits/me") {
+          if (isAdmin) {
+            return new Response(JSON.stringify({
+              ok: true, is_admin: true,
+              droits: { sortie: 1, catalogue: 1, retour: 1, import_stock: 1, historique: 1, statistiques: 1, validations: 1 }
+            }), { status: 200, headers: corsH });
+          }
+          const row = await env.DB.prepare(
+            "SELECT sortie, catalogue, retour, import_stock, historique, statistiques, validations FROM aktivco_droits WHERE utilisateur_id=?"
+          ).bind(caller.id).first();
+          const isGest = String(caller.ak_role || "").toLowerCase().includes("gestionnaire");
+          const droits = row || {
+            sortie: 1, catalogue: 1, retour: isGest ? 1 : 0, import_stock: isGest ? 1 : 0,
+            historique: 1, statistiques: 1, validations: 1
+          };
+          return new Response(JSON.stringify({ ok: true, is_admin: false, droits }), { status: 200, headers: corsH });
+        }
+
+        if (!isAdmin) return new Response(JSON.stringify({ ok: false, error: "Accès réservé aux administrateurs" }), { status: 403, headers: corsH });
+
+        // GET /api/aktivco/droits
+        if (method === "GET" && path === "/api/aktivco/droits") {
+          const { results } = await env.DB.prepare(`
+            SELECT
+              u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role,
+              COALESCE(d.sortie, 1) AS sortie,
+              COALESCE(d.catalogue, 1) AS catalogue,
+              COALESCE(d.retour, CASE WHEN a.role IN ('admin','gestionnaire') OR LOWER(u.role) LIKE '%admin%' THEN 1 ELSE 0 END) AS retour,
+              COALESCE(d.import_stock, CASE WHEN a.role IN ('admin','gestionnaire') OR LOWER(u.role) LIKE '%admin%' THEN 1 ELSE 0 END) AS import_stock,
+              COALESCE(d.historique, 1) AS historique,
+              COALESCE(d.statistiques, 1) AS statistiques,
+              COALESCE(d.validations, 1) AS validations
+            FROM aktivco_acces a
+            JOIN utilisateurs u ON u.id = a.utilisateur_id
+            LEFT JOIN aktivco_droits d ON d.utilisateur_id = a.utilisateur_id
+            WHERE a.actif = 1 AND u.actif = 1
+            ORDER BY u.nom ASC
+          `).all();
+          return new Response(JSON.stringify({ ok: true, utilisateurs: results || [] }), { status: 200, headers: corsH });
+        }
+
+        // PUT /api/aktivco/droits/:id
+        if (method === "PUT" && /^\/api\/aktivco\/droits\/\d+$/.test(path)) {
+          const targetId = parseInt(path.split("/").pop(), 10);
+          const body = await request.json().catch(() => ({}));
+          const s = body.sortie ? 1 : 0;
+          const c = body.catalogue ? 1 : 0;
+          const r = body.retour ? 1 : 0;
+          const i = body.import_stock ? 1 : 0;
+          const h = body.historique ? 1 : 0;
+          const st = body.statistiques ? 1 : 0;
+          const v = body.validations ? 1 : 0;
+
+          await env.DB.prepare(`
+            INSERT INTO aktivco_droits (utilisateur_id, sortie, catalogue, retour, import_stock, historique, statistiques, validations, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(utilisateur_id) DO UPDATE SET
+              sortie=excluded.sortie, catalogue=excluded.catalogue, retour=excluded.retour,
+              import_stock=excluded.import_stock, historique=excluded.historique,
+              statistiques=excluded.statistiques, validations=excluded.validations,
+              updated_at=datetime('now')
+          `).bind(targetId, s, c, r, i, h, st, v).run();
+
+          return new Response(JSON.stringify({ ok: true }), { status: 200, headers: corsH });
+        }
+      }
+      // __AKTIVCO_DROITS_ROUTES_END__
       // ── Accès AKTIVCO depuis session CAMUSAT ──
       // POST /api/aktivco/access-token — échange token CAMUSAT → token AKTIVCO
       if (path === "/api/aktivco/access-token" && method === "POST") {
