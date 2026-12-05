@@ -237,10 +237,28 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
       const roles = [akUser.role, cmUser.role]
         .filter(Boolean)
         .map(r => String(r).toLowerCase());
-      const isAllowed = roles.some(r => r.includes('admin') || r.includes('gestionnaire'));
-      if (!isAllowed) {
+
+      const isAdmin = roles.some(r => r.includes('admin'));
+      const isGestOrAdmin = isAdmin || roles.some(r => r.includes('gestionnaire'));
+
+      if (!isGestOrAdmin) {
         document.querySelectorAll('a[href*="aktivco-entree.html"], a[href*="aktivco-import.html"]').forEach(el => {
           el.style.display = 'none';
+        });
+      }
+
+      if (!isAdmin) {
+        document.querySelectorAll('a[href*="aktivco-admin.html"]').forEach(el => {
+          el.style.display = 'none';
+          const prev = el.previousElementSibling;
+          if (prev && prev.textContent && prev.textContent.trim().toUpperCase() === 'ADMINISTRATION') {
+            prev.style.display = 'none';
+          }
+        });
+        document.querySelectorAll('*').forEach(el => {
+          if (el.children.length === 0 && el.textContent && el.textContent.trim().toUpperCase() === 'ADMINISTRATION') {
+            el.style.display = 'none';
+          }
         });
       }
     } catch (e) {}
