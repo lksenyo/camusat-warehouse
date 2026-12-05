@@ -1516,17 +1516,17 @@ export default {
         if (!tok) return new Response(JSON.stringify({ ok: false, error: "Non authentifié" }), { status: 401, headers: corsH });
 
         let caller = await env.DB.prepare(
-          "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+          "SELECT u.id, u.nom, u.email, u.role AS cm_role, u.role AS ak_role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
         ).bind(tok).first();
 
         if (!caller) {
           caller = await env.DB.prepare(
-            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN sessions s ON s.utilisateur_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.id=? AND s.expire_le>datetime('now') AND u.actif=1"
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
           ).bind(tok).first();
         }
         if (!caller) {
           caller = await env.DB.prepare(
-            "SELECT u.id, u.nom, u.email, u.role AS cm_role, u.role AS ak_role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN sessions s ON s.utilisateur_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.id=? AND s.expire_le>datetime('now') AND u.actif=1"
           ).bind(tok).first();
         }
         if (!caller) return new Response(JSON.stringify({ ok: false, error: "Session invalide" }), { status: 401, headers: corsH });
