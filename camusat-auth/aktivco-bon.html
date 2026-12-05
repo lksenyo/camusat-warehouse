@@ -68,6 +68,7 @@ tbody tr:nth-child(even) td{background:#f9fafb}
 <div id="content"><div class="loading">Chargement...</div></div>
 
 <script>
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 const API = "https://camusat-api.mhamed-skhiri.workers.dev";
 const params = new URLSearchParams(location.search);
 const id = params.get("id");
@@ -78,7 +79,7 @@ async function load(){
   if (!id||!token){document.getElementById("content").innerHTML='<p style="color:red;padding:20px">Paramètres manquants.</p>';return;}
   const r = await fetch(`${API}/api/aktivco/demandes/${id}`,{headers:{"Authorization":"Bearer "+token}});
   const d = await r.json();
-  if(!d.ok){document.getElementById("content").innerHTML=`<p style="color:red;padding:20px">${d.error}</p>`;return;}
+  if(!d.ok){document.getElementById("content").innerHTML=`<p style="color:red;padding:20px">${esc(d.error)}</p>`;return;}
   render(d.demande, d.items);
 }
 
@@ -100,7 +101,7 @@ function render(dem, items){
     <div class="bon-header">
       <div class="bon-title">
         <h2>BON DE SORTIE</h2>
-        <p>Sortie de matériel de stock — ${dem.site_nom}</p>
+        <p>Sortie de matériel de stock — ${esc(dem.site_nom)}</p>
       </div>
       <div class="bon-num">
         <div class="label">N° Demande</div>
@@ -111,19 +112,19 @@ function render(dem, items){
     <div class="info-grid">
       <div class="info-row">
         <span class="lbl">Lot</span>
-        <span class="val"><span class="lot-badge lot-${dem.lot}">${LOT_LABELS[dem.lot]||dem.lot}</span></span>
+        <span class="val"><span class="lot-badge lot-${dem.lot}">${esc(LOT_LABELS[dem.lot]||dem.lot)}</span></span>
       </div>
       <div class="info-row">
         <span class="lbl">Site</span>
-        <span class="val">${dem.site_nom}</span>
+        <span class="val">${esc(dem.site_nom)}</span>
       </div>
       <div class="info-row">
         <span class="lbl">Projet</span>
-        <span class="val">${dem.projet_code||'—'}</span>
+        <span class="val">${esc(dem.projet_code||'—')}</span>
       </div>
       <div class="info-row">
         <span class="lbl">Typologie</span>
-        <span class="val">${dem.typology_nom||'—'}</span>
+        <span class="val">${esc(dem.typology_nom||'—')}</span>
       </div>
       <div class="info-row">
         <span class="lbl">Date d'exécution</span>
@@ -148,8 +149,8 @@ function render(dem, items){
       <tbody>
         ${items.map((it,i) => `
           <tr>
-            <td class="id-cell">${it.article_id}</td>
-            <td>${it.libelle_override||it.libelle}</td>
+            <td class="id-cell">${esc(it.article_id)}</td>
+            <td>${esc(it.libelle_override||it.libelle)}</td>
             <td class="qte-cell" style="text-align:center">${it.quantite}</td>
             <td style="text-align:center;color:#666">${it.unite||''}</td>
           </tr>
@@ -165,7 +166,7 @@ function render(dem, items){
     <div class="signatures">
       <div class="sig-box">
         <div class="role">Initiateur</div>
-        <div class="name">${dem.initiateur_nom||'—'}</div>
+        <div class="name">${esc(dem.initiateur_nom||'—')}</div>
         <div class="line">Signature</div>
       </div>
       <div class="sig-box">

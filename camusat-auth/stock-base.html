@@ -232,7 +232,7 @@ function renderBaseTabs() {
     const count = baseStock[b.id] ? baseStock[b.id].filter(s=>s.qte>0).length : '';
     return `<div class="base-tab ${currentBase?.id===b.id?'active':''}" onclick="selectBase(${JSON.stringify(b).replace(/"/g,'&quot;')})">
       <i class="ti ti-map-pin" style="font-size:13px;"></i>
-      ${b.nom}
+      ${esc(b.nom)}
       ${count !== '' ? `<span class="bt-count">${count}</span>` : ''}
     </div>`;
   }).join('');
@@ -250,11 +250,11 @@ async function selectBase(base) {
   document.getElementById('base-info').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:6px;">
       <div style="display:flex;justify-content:space-between;"><span>Base ID</span><strong style="color:var(--text);">#${base.id}</strong></div>
-      <div style="display:flex;justify-content:space-between;"><span>Nom</span><strong style="color:var(--text);">${base.nom}</strong></div>
-      ${base.region ? `<div style="display:flex;justify-content:space-between;"><span>Région</span><strong style="color:var(--text);">${base.region}</strong></div>` : ''}
+      <div style="display:flex;justify-content:space-between;"><span>Nom</span><strong style="color:var(--text);">${esc(base.nom)}</strong></div>
+      ${base.region ? `<div style="display:flex;justify-content:space-between;"><span>Région</span><strong style="color:var(--text);">${esc(base.region)}</strong></div>` : ''}
       <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
         <a href="sortie.html?base=${base.id}" class="btn btn-red btn-sm" style="width:100%;justify-content:center;">
-          <i class="ti ti-arrow-up-circle"></i> Sortie pour ${base.nom}
+          <i class="ti ti-arrow-up-circle"></i> Sortie pour ${esc(base.nom)}
         </a>
       </div>
     </div>`;
@@ -350,7 +350,7 @@ function renderMats() {
             const lvl = s.qte === 0 ? 'zero' : 'ok';
             const d   = s.updated_at ? new Date(s.updated_at.replace(' ','T')).toLocaleDateString('fr-FR') : '—';
             return `<tr style="border-bottom:1px solid rgba(255,255,255,.04);">
-              <td style="padding:10px 14px;font-size:13px;font-weight:600;color:var(--text);">${s.materiel_nom}</td>
+              <td style="padding:10px 14px;font-size:13px;font-weight:600;color:var(--text);">${esc(s.materiel_nom)}</td>
               <td style="padding:10px 14px;font-size:15px;font-weight:900;text-align:right;color:${s.qte>0?'var(--success)':'var(--text-muted)'};">${s.qte}</td>
               <td style="padding:10px 14px;font-size:12px;color:var(--text-muted);">${s.unite||'U'}</td>
               <td style="padding:10px 14px;font-size:12px;color:var(--text-muted);">${d}</td>
@@ -368,8 +368,8 @@ function matCard(s, maxQte) {
     <div class="mat-card ${s.qte===0?'zero':''}">
       <div class="mc-top">
         <div style="flex:1;min-width:0;">
-          <div class="mc-nom">${s.materiel_nom}</div>
-          <div class="mc-ref">${s.ref||s.materiel_id||'—'}</div>
+          <div class="mc-nom">${esc(s.materiel_nom)}</div>
+          <div class="mc-ref">${esc(s.ref||s.materiel_id||'—')}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;margin-left:8px;">
           <div class="mc-qty ${lvl}">${s.qte}</div>
@@ -400,8 +400,8 @@ function renderMvs() {
     return `<div class="mv-item">
       <div class="mv-ico ${out?'out':'in'}"><i class="ti ${out?'ti-arrow-up-circle':'ti-arrow-down-circle'}"></i></div>
       <div class="mv-info">
-        <div class="mv-nom">${mv.materiel_nom||'—'}</div>
-        <div class="mv-sub">${d} · ${mv.beneficiaire||mv.responsable||'—'}</div>
+        <div class="mv-nom">${esc(mv.materiel_nom||'—')}</div>
+        <div class="mv-sub">${d} · ${esc(mv.beneficiaire||mv.responsable||'—')}</div>
       </div>
       <div class="mv-qval ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</div>
     </div>`;

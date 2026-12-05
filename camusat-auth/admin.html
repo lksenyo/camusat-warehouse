@@ -231,13 +231,13 @@ function renderTable(users) {
         <div style="display:flex;align-items:center;gap:10px;">
           <div class="av ${u.actif ? 'av-blue' : ''}" style="flex-shrink:0;${!u.actif ? 'background:var(--border);color:var(--text-muted)' : ''}">${u.nom.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase()}</div>
           <div>
-            <div style="font-size:13px;font-weight:600;color:var(--gray-900);">${u.nom}</div>
+            <div style="font-size:13px;font-weight:600;color:var(--gray-900);">${esc(u.nom)}</div>
             <div style="font-size:10.5px;color:var(--text-muted);">#${u.id}</div>
           </div>
         </div>
       </td>
-      <td style="font-size:12px;">${u.email}</td>
-      <td><span style="font-size:11px;color:var(--blue);background:var(--blue-light);padding:3px 9px;border-radius:20px;font-weight:600;">${ROLE_LABELS[u.role] || u.role}</span></td>
+      <td style="font-size:12px;">${esc(u.email)}</td>
+      <td><span style="font-size:11px;color:var(--blue);background:var(--blue-light);padding:3px 9px;border-radius:20px;font-weight:600;">${esc(ROLE_LABELS[u.role] || u.role)}</span></td>
       <td><span class="badge ${u.actif ? 'badge-valide' : 'badge-annule'}">${u.actif ? 'Actif' : 'Désactivé'}</span></td>
       <td class="ref-date">${fmtShort(u.cree_le)}</td>
       <td>
@@ -507,7 +507,7 @@ function renderRefBases() {
   if (!refBases.length) { el.innerHTML = '<div style="color:var(--text-muted)">Aucune base</div>'; return; }
   el.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">' +
     refBases.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
-      <span>${b.nom}${b.responsable?' <span style="color:var(--text-muted);font-size:11px;">· '+b.responsable+'</span>':''}</span>
+      <span>${esc(b.nom)}${b.responsable?' <span style="color:var(--text-muted);font-size:11px;">· '+esc(b.responsable)+'</span>':''}</span>
       <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteBase('${b.id}','${b.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
     </div>`).join('') + '</div>';
 }
@@ -519,7 +519,7 @@ function renderRefSites() {
     refSites.map(s => {
       const baseNom = refBases.find(b => b.id === s.base_id)?.nom || s.base_id;
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
-        <span>${s.nom} <span style="color:var(--text-muted);font-size:11px;">· ${baseNom}</span></span>
+        <span>${esc(s.nom)} <span style="color:var(--text-muted);font-size:11px;">· ${esc(baseNom)}</span></span>
         <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteSite('${s.id}','${s.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
       </div>`;
     }).join('') + '</div>';
@@ -530,7 +530,7 @@ function renderRefTechs() {
   if (!refTechs.length) { el.innerHTML = '<div style="color:var(--text-muted)">Aucun bénéficiaire</div>'; return; }
   el.innerHTML = '<div style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;">' +
     refTechs.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--bg-card);border-radius:6px;border:1px solid var(--border);">
-      <span>${t.nom}${t.role?' <span style="color:var(--text-muted);font-size:11px;">· '+t.role+'</span>':''}</span>
+      <span>${esc(t.nom)}${t.role?' <span style="color:var(--text-muted);font-size:11px;">· '+esc(t.role)+'</span>':''}</span>
       <span style="cursor:pointer;color:var(--text-muted);padding:2px 6px;border-radius:4px;" onclick="deleteTech('${t.id}','${t.nom.replace(/'/g,"\\'")}')" title="Supprimer">×</span>
     </div>`).join('') + '</div>';
 }
@@ -538,7 +538,7 @@ function renderRefTechs() {
 function populateSiteBaseSelect() {
   const sel = document.getElementById('ref-site-base');
   sel.innerHTML = '<option value="">— Sélectionner une base —</option>' +
-    refBases.map(b => `<option value="${b.id}">${b.nom}</option>`).join('');
+    refBases.map(b => `<option value="${esc(b.id)}">${esc(b.nom)}</option>`).join('');
 }
 
 async function addBase() {
