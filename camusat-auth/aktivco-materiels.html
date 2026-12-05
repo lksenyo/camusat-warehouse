@@ -227,13 +227,13 @@ if (CAN_EDIT_STOCK) {
 (function(){
   const t = localStorage.getItem("aktivco_theme") || "dark";
   document.documentElement.setAttribute("data-theme", t);
-  document.getElementById("theme-btn").textContent = t==="dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = t==="dark" ? "🌙" : "☀️"; }
 })();
 function toggleTheme(){
   const cur = document.documentElement.getAttribute("data-theme");
   const next = cur === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = next === "dark" ? "🌙" : "☀️"; }
   localStorage.setItem("aktivco_theme", next);
 }
 function logout(){ localStorage.clear(); window.location = "/login.html"; }
@@ -283,9 +283,9 @@ function setLot(btn, lot){
   document.querySelectorAll(".lot-tab").forEach(b=>b.classList.remove("active"));
   btn.classList.add("active");
   currentLot = lot;
-  document.getElementById("s-lot").textContent = lot ? LOT_NAMES[lot] || lot : "Tous";
-  document.getElementById("th-qte").textContent = lot ? `Qté (${lot})` : "Stock total";
-  document.getElementById("s-qte-lbl").textContent = lot ? `Stock lot ${lot}` : "Stock total";
+  { const el = document.getElementById("s-lot"); if(el) el.textContent = lot ? LOT_NAMES[lot] || lot : "Tous"; }
+  { const el = document.getElementById("th-qte"); if(el) el.textContent = lot ? `Qté (${lot})` : "Stock total"; }
+  { const el = document.getElementById("s-qte-lbl"); if(el) el.textContent = lot ? `Stock lot ${lot}` : "Stock total"; }
   renderTable();
 }
 
@@ -314,9 +314,9 @@ function renderTable(){
   // Update stats
   const families = new Set(articles.map(a=>a.article||"Autres"));
   const totalStock = articles.reduce((sum, a) => sum + getDisplayedQty(a), 0);
-  document.getElementById("s-total").textContent = articles.length;
-  document.getElementById("s-families").textContent = families.size;
-  document.getElementById("s-qte").textContent = fmtNum(totalStock);
+  { const el = document.getElementById("s-total"); if(el) el.textContent = articles.length; }
+  { const el = document.getElementById("s-families"); if(el) el.textContent = families.size; }
+  { const el = document.getElementById("s-qte"); if(el) el.textContent = fmtNum(totalStock); }
 
   if (!articles.length){
     document.getElementById("articles-tbody").innerHTML = `<tr><td colspan="${cols}" class="table-empty">Aucun article trouvé.</td></tr>`;
@@ -360,8 +360,8 @@ function openStockModal(articleId){
   const art = allArticles.find(a => a.id === articleId);
   if (!art) return;
   editingArticle = art;
-  document.getElementById("m-title").textContent = art.id;
-  document.getElementById("m-sub").textContent = art.libelle;
+  { const el = document.getElementById("m-title"); if(el) el.textContent = art.id; }
+  { const el = document.getElementById("m-sub"); if(el) el.textContent = art.libelle; }
   const lots = art.lots.length ? art.lots : LOTS_ORDER;
   document.getElementById("m-lots").innerHTML = lots.map(l => {
     const val = Number(art.lots_stock?.[l]) || 0;
