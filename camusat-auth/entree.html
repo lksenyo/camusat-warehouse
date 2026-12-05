@@ -430,7 +430,7 @@ function renderImportPreview() {
       <tbody>`;
   _importRows.forEach((r,i) => {
     const matOpts = allMateriels.map(m =>
-      `<option value="${m.id}" ${r.matched?.id===m.id?'selected':''}>${m.nom}${m.ref?' ('+m.ref+')':''}</option>`
+      `<option value="${m.id}" ${r.matched?.id===m.id?'selected':''}>${esc(m.nom)}${m.ref?' ('+esc(m.ref)+')':''}</option>`
     ).join('');
     html += `<tr>
       <td><input type="checkbox" class="imp-chk" data-i="${i}" ${r.selected?'checked':''} onchange="_importRows[${i}].selected=this.checked;updateImportStatus()"></td>
@@ -439,7 +439,7 @@ function renderImportPreview() {
       <td style="font-weight:700;color:#34d399;">${r.qteRecue}</td>
       <td>
         ${r.matched
-          ? `<div class="imp-match-ok"><i class="ti ti-circle-check"></i>${r.matched.nom}</div>
+          ? `<div class="imp-match-ok"><i class="ti ti-circle-check"></i>${esc(r.matched.nom)}</div>
              <select class="imp-select" data-i="${i}" onchange="onImportMatChange(${i},this.value)">
                <option value="">— Changer —</option>${matOpts}
              </select>`
@@ -590,8 +590,8 @@ function renderEntreeMatList(mats) {
     return `<div class="ms-item ${isSel?'selected':''}" onclick="toggleEntreeMat('${m.id}')">
       <div class="check">${isSel?'✓':''}</div>
       <div>
-        <div class="mi-name">${m.nom}</div>
-        <div class="mi-sub">${m.ref||'—'} · Stock: <strong style="color:${col}">${m.qte} ${m.unite||'U'}</strong>${m.qte===0?' · ÉPUISÉ':''}</div>
+        <div class="mi-name">${esc(m.nom)}</div>
+        <div class="mi-sub">${m.ref||'—'} · Stock: <strong style="color:${col}">${m.qte} ${esc(m.unite||'U')}</strong>${m.qte===0?' · ÉPUISÉ':''}</div>
       </div>
     </div>`;
   }).join('');
@@ -624,7 +624,7 @@ function renderEntreeMatTags() {
   selectedEntreeMats.forEach(m => {
     const tag = document.createElement('span');
     tag.className = 'ms-tag';
-    tag.innerHTML = `${m.nom}<span class="tag-x" onclick="removeEntreeMat('${m.id}',event)">×</span>`;
+    tag.innerHTML = `${esc(m.nom)}<span class="tag-x" onclick="removeEntreeMat('${m.id}',event)">×</span>`;
     box.insertBefore(tag, chevron);
   });
 }
@@ -663,8 +663,8 @@ function renderBasket() {
   basket.innerHTML = selectedEntreeMats.map(item => `
     <div class="mat-basket-row" id="brow-${item.id}">
       <div class="mat-basket-info">
-        <div class="mb-name">${item.nom}</div>
-        <div class="mb-sub">${item.ref||'—'} · Stock actuel: ${item.qte} ${item.unite}</div>
+        <div class="mb-name">${esc(item.nom)}</div>
+        <div class="mb-sub">${item.ref||'—'} · Stock actuel: ${item.qte} ${esc(item.unite)}</div>
       </div>
       <div class="mat-basket-qty">
         <label>Quantité *</label>
@@ -733,7 +733,7 @@ function renderRsList() {
   }
   dd.innerHTML = filteredSitesR.map(s => `
     <div class="ss-item ${s.nom===selectedSite?'active':''}" onclick="selectRetourSite('${s.nom.replace(/'/g,"\\'")}','${s.base_id||''}')">
-      <div class="si-name">${s.nom}</div>
+      <div class="si-name">${esc(s.nom)}</div>
       ${s.base_nom?`<div class="si-sub">Base : ${s.base_nom}</div>`:''}
     </div>`).join('');
 }
@@ -791,8 +791,8 @@ function updateRecap() {
     grandTotal += sub;
     if (qte > 0) {
       lines += `<div style="display:flex;justify-content:space-between;align-items:start;gap:8px;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px;">
-        <span style="color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${item.nom}</span>
-        <strong style="color:var(--success);white-space:nowrap;">+${qte} ${item.unite}</strong>
+        <span style="color:var(--text-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${esc(item.nom)}</span>
+        <strong style="color:var(--success);white-space:nowrap;">+${qte} ${esc(item.unite)}</strong>
       </div>`;
     }
   });
@@ -840,7 +840,7 @@ async function submitEntree() {
   for (const item of selectedEntreeMats) {
     const qte  = parseInt(document.getElementById(`bqte-${item.id}`)?.value)  || 0;
     const prix = parseInt(document.getElementById(`bprix-${item.id}`)?.value) || 0;
-    if (qte <= 0) { showToast(`Quantité invalide pour "${item.nom}".`, 'error'); return; }
+    if (qte <= 0) { showToast(`Quantité invalide pour "${esc(item.nom)}".`, 'error'); return; }
     items.push({ ...item, qty: qte, prix });
   }
   if (!prov) { showToast('Indiquez la provenance.', 'error'); return; }
@@ -924,7 +924,7 @@ async function loadData() {
         const lvl = m.qte===0?'danger':'warning';
         return `<div class="alert-row" onclick="toggleEntreeMat('${m.id}');document.getElementById('mat-dropdown').style.display='none'">
           <div class="al-dot ${lvl}"></div>
-          <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">Stock: ${m.qte} · Min: ${m.seuil||2} ${m.unite||'U'}</div></div>
+          <div class="al-info"><div class="al-name">${esc(m.nom)}</div><div class="al-sub">Stock: ${m.qte} · Min: ${m.seuil||2} ${esc(m.unite||'U')}</div></div>
           <i class="ti ti-arrow-right" style="font-size:14px;color:var(--text-muted)"></i>
         </div>`;
       }).join('') + '</div><div class="reorder-note"><i class="ti ti-cursor-text"></i>Cliquer pour ajouter</div>';

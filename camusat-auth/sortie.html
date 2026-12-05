@@ -365,8 +365,8 @@ function renderMatMsList(mats) {
     return `<div class="ms-item ${sel?'selected':''}" style="${stock0?'opacity:.6':''}" onclick="toggleMat('${m.id}')">
       <div class="ms-check"></div>
       <div>
-        <div class="ms-item-name">${m.nom}</div>
-        <div class="ms-item-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${m.unite||'U'}</strong>${stock0?' · ÉPUISÉ':stockLow?' · BAS':''}</div>
+        <div class="ms-item-name">${esc(m.nom)}</div>
+        <div class="ms-item-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong>${stock0?' · ÉPUISÉ':stockLow?' · BAS':''}</div>
       </div>
     </div>`;
   }).join('');
@@ -392,7 +392,7 @@ function renderMatTags() {
   }
   el.innerHTML = selectedMats.map(m => {
     const safe = m.id.toString().replace(/'/g,"\\'");
-    return `<span class="ms-tag"><span style="overflow:hidden;text-overflow:ellipsis;">${m.nom}</span><span class="ms-tag-x" onclick="event.stopPropagation();toggleMat('${safe}')">×</span></span>`;
+    return `<span class="ms-tag"><span style="overflow:hidden;text-overflow:ellipsis;">${esc(m.nom)}</span><span class="ms-tag-x" onclick="event.stopPropagation();toggleMat('${safe}')">×</span></span>`;
   }).join('');
 }
 
@@ -421,8 +421,8 @@ function renderBasket() {
       : `<div style="font-size:11px;color:var(--text-muted);min-width:80px;text-align:center;"><i class="ti ti-building-warehouse"></i><br>Stock base</div>`;
     return `<div class="mat-basket-row" id="brow-${m.id}">
       <div class="mat-basket-info">
-        <div class="mat-basket-name">${m.nom}</div>
-        <div class="mat-basket-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${m.unite||'U'}</strong></div>
+        <div class="mat-basket-name">${esc(m.nom)}</div>
+        <div class="mat-basket-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong></div>
       </div>
       <div class="mat-basket-qty">
         <input class="form-input mat-basket-input" type="number" min="1" value="1"
@@ -476,7 +476,7 @@ function onBasketQtyChange(id, el) {
   if (m && hint) {
     if (qte <= 0)        hint.innerHTML = '';
     else if (qte > m.qte) hint.innerHTML = `<span style="color:var(--red,#ef4444)">⚠ Stock insuf. (${m.qte} dispo)</span>`;
-    else                  hint.innerHTML = `<span style="color:var(--success,#10b981)">Restant : ${m.qte - qte} ${m.unite||'U'}</span>`;
+    else                  hint.innerHTML = `<span style="color:var(--success,#10b981)">Restant : ${m.qte - qte} ${esc(m.unite||'U')}</span>`;
   }
   updateRecap();
 }
@@ -576,11 +576,11 @@ function updateRecap() {
     const siteVal = sortieMode === 'sortie_site' ? (siteEl?.value || '—') : '(stock base)';
     return `<div style="padding:4px 0;border-bottom:1px solid var(--border);">
       <div style="display:flex;justify-content:space-between;gap:8px;">
-        <strong style="font-size:12px;">${m.nom}</strong>
-        <strong style="color:var(--red,#ef4444)">−${qte} ${m.unite||'U'}</strong>
+        <strong style="font-size:12px;">${esc(m.nom)}</strong>
+        <strong style="color:var(--red,#ef4444)">−${qte} ${esc(m.unite||'U')}</strong>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted)">
-        <span>Restant</span><strong style="color:${color}">${restant} ${m.unite||'U'}</strong>
+        <span>Restant</span><strong style="color:${color}">${restant} ${esc(m.unite||'U')}</strong>
       </div>
       <div style="font-size:11px;color:var(--text-muted)">→ ${siteVal}</div>
     </div>`;
@@ -612,7 +612,7 @@ function onBaseChange() {
   const selBenef     = document.getElementById('s-beneficiaire');
   const filteredTech = baseId ? allTechniciens : [];
   selBenef.innerHTML = filteredTech.length
-    ? '<option value="">— Sélectionner un technicien —</option>' + filteredTech.map(t => `<option value="${t.nom}">${t.nom}</option>`).join('')
+    ? '<option value="">— Sélectionner un technicien —</option>' + filteredTech.map(t => `<option value="${esc(t.nom)}">${esc(t.nom)}</option>`).join('')
     : '<option value="">— Sélectionner d\'abord une base —</option>';
 
   if (baseId) {
@@ -771,7 +771,7 @@ async function loadData() {
         const lvl = m.qte === 0 ? 'danger' : 'warning';
         return `<div class="alert-row">
           <div class="al-dot ${lvl}"></div>
-          <div class="al-info"><div class="al-name">${m.nom}</div><div class="al-sub">${m.qte} ${m.unite||'U'} restant(s)</div></div>
+          <div class="al-info"><div class="al-name">${esc(m.nom)}</div><div class="al-sub">${m.qte} ${esc(m.unite||'U')} restant(s)</div></div>
           <div class="al-qty ${lvl}">${m.qte}</div></div>`;
       }).join('') + '</div>';
   }

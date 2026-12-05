@@ -221,7 +221,7 @@ async function init() {
   selMat.innerHTML = '<option value="">Tous</option>' + matNames.map(n=>`<option value="${n}">${n}</option>`).join('');
 
   const selBase = document.getElementById('f-base');
-  selBase.innerHTML = '<option value="">Toutes</option>' + allBases.map(b=>`<option value="${b.id}">${b.nom}</option>`).join('');
+  selBase.innerHTML = '<option value="">Toutes</option>' + allBases.map(b=>`<option value="${esc(b.id)}">${esc(b.nom)}</option>`).join('');
 
   // Paramètre URL éventuel
   const params = new URLSearchParams(window.location.search);
@@ -318,7 +318,7 @@ function renderTable() {
         <td colspan="10">
           <table style="width:100%;">
             ${mv.base_id    ? `<tr class="detail-row"><td class="dt-label">Base</td><td class="dt-value">${mv.base_nom||mv.base_id}</td></tr>` : ''}
-            ${mv.observations ? `<tr class="detail-row"><td class="dt-label">Observations</td><td class="dt-value">${mv.observations}</td></tr>` : ''}
+            ${mv.observations ? `<tr class="detail-row"><td class="dt-label">Observations</td><td class="dt-value">${esc(mv.observations)}</td></tr>` : ''}
             ${mv.regional_manager ? `<tr class="detail-row"><td class="dt-label">Régional Manager</td><td class="dt-value">${mv.regional_manager}</td></tr>` : ''}
             <tr class="detail-row"><td class="dt-label">ID mouvement</td><td class="dt-value" style="color:var(--text-muted);font-size:11px;">#${mv.id}</td></tr>
           </table>
