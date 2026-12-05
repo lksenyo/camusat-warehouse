@@ -227,3 +227,26 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
     }
   });
 })();
+
+// __AKTIVCO_ROLE_GUARD_START__
+(function () {
+  function applyAktivcoMenuPermissions() {
+    try {
+      const akUser = JSON.parse(localStorage.getItem('aktivco_user') || '{}');
+      const cmUser = JSON.parse(localStorage.getItem('camusat_user') || localStorage.getItem('user') || '{}');
+      const roles = [akUser.role, cmUser.role]
+        .filter(Boolean)
+        .map(r => String(r).toLowerCase());
+      const isAllowed = roles.some(r => r.includes('admin') || r.includes('gestionnaire'));
+      if (!isAllowed) {
+        document.querySelectorAll('a[href*="aktivco-entree.html"], a[href*="aktivco-import.html"]').forEach(el => {
+          el.style.display = 'none';
+        });
+      }
+    } catch (e) {}
+  }
+  applyAktivcoMenuPermissions();
+  document.addEventListener('DOMContentLoaded', applyAktivcoMenuPermissions);
+  setTimeout(applyAktivcoMenuPermissions, 150);
+})();
+// __AKTIVCO_ROLE_GUARD_END__
