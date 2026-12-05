@@ -153,13 +153,13 @@ function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 (function(){
   const t = 'light';
   document.documentElement.setAttribute("data-theme", t);
-  document.getElementById("theme-btn").textContent = t==="dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = t==="dark" ? "🌙" : "☀️"; }
 })();
 function toggleTheme(){
   const cur = document.documentElement.getAttribute("data-theme");
   const next = 'light';
   document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("theme-btn").textContent = next==="dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = next==="dark" ? "🌙" : "☀️"; }
   localStorage.setItem("aktivco_theme", next);
 }
 
@@ -188,7 +188,7 @@ const STATUT_CLASS = {
 };
 
 async function init(){
-  document.getElementById("user-name").textContent = USER.nom||"";
+  { const el = document.getElementById("user-name"); if(el) el.textContent = USER.nom||""; }
   if (USER.role==="initiateur"||USER.role==="admin") {
     document.getElementById("btn-new").style.display="inline-block";
   }
@@ -204,10 +204,10 @@ async function loadDemandes(){
 }
 
 function renderStats(){
-  document.getElementById("s-total").textContent = demandes.length;
-  document.getElementById("s-fin").textContent = demandes.filter(d=>d.statut==="en_attente_final").length;
-  document.getElementById("s-app").textContent = demandes.filter(d=>d.statut==="approuve").length;
-  document.getElementById("s-exec").textContent = demandes.filter(d=>d.statut==="execute").length;
+  { const el = document.getElementById("s-total"); if(el) el.textContent = demandes.length; }
+  { const el = document.getElementById("s-fin"); if(el) el.textContent = demandes.filter(d=>d.statut==="en_attente_final").length; }
+  { const el = document.getElementById("s-app"); if(el) el.textContent = demandes.filter(d=>d.statut==="approuve").length; }
+  { const el = document.getElementById("s-exec"); if(el) el.textContent = demandes.filter(d=>d.statut==="execute").length; }
 }
 
 function renderTable(){
@@ -246,7 +246,7 @@ async function viewDemande(id){
   const d = await r.json();
   if(!d.ok) return;
   const dem = d.demande;
-  document.getElementById("modal-title").textContent = `Demande #${dem.id} — ${dem.site_nom}`;
+  { const el = document.getElementById("modal-title"); if(el) el.textContent = `Demande #${dem.id} — ${dem.site_nom}`; }
   document.getElementById("modal-info").innerHTML = `
     <div class="info-row"><label>Projet</label><span class="lot-badge lot-${dem.lot}">${LOT_LABELS[dem.lot]||dem.lot}</span></div>
     <div class="info-row"><label>Statut</label><span class="badge ${STATUT_CLASS[dem.statut]}">${STATUT_LABELS[dem.statut]}</span></div>

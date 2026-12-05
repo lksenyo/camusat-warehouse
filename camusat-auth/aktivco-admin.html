@@ -157,13 +157,13 @@ document.documentElement.setAttribute('data-theme', 'light');
 (function(){
   const t = 'light';
   document.documentElement.setAttribute("data-theme", t);
-  document.getElementById("theme-btn").textContent = t==="dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = t==="dark" ? "🌙" : "☀️"; }
 })();
 function toggleTheme(){
   const cur = document.documentElement.getAttribute("data-theme");
   const next = 'light';
   document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("theme-btn").textContent = next==="dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = next==="dark" ? "🌙" : "☀️"; }
   localStorage.setItem("aktivco_theme", next);
 }
 
@@ -201,9 +201,9 @@ async function loadStats() {
     const d = await r.json();
     if (!d.ok) return;
     const all = d.demandes || [];
-    document.getElementById("stat-total").textContent   = all.length;
-    document.getElementById("stat-encours").textContent = all.filter(x => x.statut.startsWith("en_attente")).length;
-    document.getElementById("stat-ok").textContent      = all.filter(x => ["approuve","execute"].includes(x.statut)).length;
+    { const el = document.getElementById("stat-total"); if(el) el.textContent = all.length; }
+    { const el = document.getElementById("stat-encours"); if(el) el.textContent = all.filter(x => x.statut.startsWith("en_attente")).length; }
+    { const el = document.getElementById("stat-ok"); if(el) el.textContent = all.filter(x => ["approuve","execute"].includes(x.statut)).length; }
   } catch(e) {}
 }
 
@@ -217,7 +217,7 @@ async function loadUsers() {
     }
     allUsers = d.users || [];
     const nbAk = allUsers.filter(u => u.role_aktivco && u.aktivco_actif).length;
-    document.getElementById("stat-ak").textContent = nbAk;
+    { const el = document.getElementById("stat-ak"); if(el) el.textContent = nbAk; }
     renderUsers(allUsers);
   } catch(e) {
     document.getElementById("users-tbody").innerHTML = `<tr><td colspan="4" class="empty">Erreur de chargement.</td></tr>`;
@@ -264,8 +264,8 @@ function filterUsers() {
 /* ── Grant modal ── */
 function openGrantModal(uid, nom, email) {
   pendingUid = uid;
-  document.getElementById("modal-title").textContent = "Accorder l'accès AKTIVCO";
-  document.getElementById("modal-sub").textContent   = `${nom} · ${email}`;
+  { const el = document.getElementById("modal-title"); if(el) el.textContent = "Accorder l'accès AKTIVCO"; }
+  { const el = document.getElementById("modal-sub"); if(el) el.textContent = `${nom} · ${email}`; }
   document.getElementById("modal-role").value = "initiateur";
   document.getElementById("modal-overlay").classList.add("show");
 }

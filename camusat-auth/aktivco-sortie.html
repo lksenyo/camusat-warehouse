@@ -498,13 +498,13 @@ let sousTraitants   = [];
 (function(){
   const t = 'light';
   document.documentElement.setAttribute("data-theme", t);
-  document.getElementById("theme-btn").textContent = t === "dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = t === "dark" ? "🌙" : "☀️"; }
 })();
 function toggleTheme(){
   const cur = document.documentElement.getAttribute("data-theme");
   const next = 'light';
   document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
+  { const el = document.getElementById("theme-btn"); if(el) el.textContent = next === "dark" ? "🌙" : "☀️"; }
   localStorage.setItem("aktivco_theme", next);
 }
 
@@ -670,7 +670,7 @@ async function onLotChange(){
   updateReplaceBanner(); renderTable();
   document.getElementById("typo-wrap").style.display = lot === "OG" ? "block" : "none";
   updateSiteInputMode(lot === "OG");
-  document.getElementById("typo-hint").textContent = "";
+  { const el = document.getElementById("typo-hint"); if(el) el.textContent = ""; }
   document.getElementById("typology_id").value = "";
   if (!lot){ renderCatalogEmpty("Sélectionnez un projet<br>pour afficher le catalogue"); return; }
   // Load catalog
@@ -687,7 +687,7 @@ async function onLotChange(){
 async function onTypoChange(){
   const tid = document.getElementById("typology_id").value;
   replaceIndex = -1; updateReplaceBanner();
-  if (!tid){ items = []; renderTable(); document.getElementById("typo-hint").textContent = ""; return; }
+  if (!tid){ items = []; renderTable(); { const el = document.getElementById("typo-hint"); if(el) el.textContent = ""; } return; }
   try{
     const r = await fetch(`${API}/api/aktivco/typologies/${tid}/items`, {headers:auth()});
     const d = await r.json();
@@ -696,7 +696,7 @@ async function onTypoChange(){
       quantite: it.quantite,
       unite: it.unite_bom || it.unite
     }));
-    document.getElementById("typo-hint").textContent = `${items.length} article(s) dans la nomenclature standard`;
+    { const el = document.getElementById("typo-hint"); if(el) el.textContent = `${items.length} article(s) dans la nomenclature standard`; }
   } catch(e){ items = []; }
   renderTable();
 }
@@ -705,7 +705,7 @@ async function onTypoChange(){
 function renderTable(){
   const tbody = document.getElementById("items-tbody");
   const n = items.length;
-  document.getElementById("bom-counter").textContent = `${n} article${n!==1?"s":""}`;
+  { const el = document.getElementById("bom-counter"); if(el) el.textContent = `${n} article${n!==1?"s":""}`; }
   if (!n){
     const lot = document.getElementById("lot").value;
     tbody.innerHTML = `<tr><td colspan="5" class="tbl-empty">${lot
