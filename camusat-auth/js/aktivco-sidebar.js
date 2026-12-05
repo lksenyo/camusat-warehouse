@@ -325,3 +325,39 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
   setTimeout(syncAktivcoPermissions, 200);
 })();
 // __AKTIVCO_ROLE_GUARD_END__
+// __AKTIVCO_URL_GUARD_START__
+(function () {
+  const PAGE_RIGHT = {
+    'aktivco-sortie.html': 'sortie',
+    'aktivco-materiels.html': 'catalogue',
+    'aktivco-entree.html': 'retour',
+    'aktivco-import.html': 'import_stock',
+    'aktivco-historique.html': 'historique',
+    'aktivco-stats.html': 'statistiques',
+    'aktivco-validations.html': 'validations',
+    'aktivco-admin.html': '__admin__',
+    'aktivco-droits.html': '__admin__'
+  };
+  const page = window.location.pathname.split('/').pop().toLowerCase();
+  const req = PAGE_RIGHT[page];
+  if (!req) return;
+
+  async function enforceUrlRight() {
+    try {
+      const tok = localStorage.getItem('aktivco_token') || localStorage.getItem('camusat_token') || localStorage.getItem('token');
+      if (!tok) return;
+      const res = await fetch('https://camusat-api.mhamed-skhiri.workers.dev/api/aktivco/droits/me', {
+        headers: { Authorization: `Bearer ${tok}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !data.ok) return;
+      const allowed = data.is_admin || (req !== '__admin__' && data.droits && Number(data.droits[req]) === 1);
+      if (!allowed) {
+        window.location.replace('aktivco-dashboard.html');
+      }
+    } catch (e) {}
+  }
+  enforceUrlRight();
+})();
+// __AKTIVCO_URL_GUARD_END__
