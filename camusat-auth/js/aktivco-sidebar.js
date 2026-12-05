@@ -1,3 +1,4 @@
+localStorage.setItem('camusat_theme','light'); localStorage.setItem('aktivco_theme','light'); document.documentElement.setAttribute('data-theme','light');
 (function(){
   const scriptEl = document.currentScript;
   const activePage = scriptEl?.getAttribute('data-page') || '';
@@ -79,7 +80,7 @@
     cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
     transition: all .15s; font-family: inherit; text-decoration: none;
   }
-  [data-theme="light"] .ak-sb-btn { border-color: #e2e8f0; color: #475569; }
+  #ak-sb-theme, #theme-btn { display: none !important; } [data-theme="light"] .ak-sb-btn { border-color: #e2e8f0; color: #475569; }
   .ak-sb-btn:hover { border-color: #f59e0b; color: #f59e0b; }
   .ak-sb-btn.danger:hover { border-color: #ef4444; color: #ef4444; }
   .ak-sb-overlay {
@@ -189,7 +190,7 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
   // Synchroniser le thème entre la page et la sidebar
   const themeBtnSb = document.getElementById('ak-sb-theme');
   function syncThemeLabel() {
-    const t = document.documentElement.getAttribute('data-theme') || localStorage.getItem('aktivco_theme') || 'dark';
+    const t = document.documentElement.getAttribute('data-theme') || 'light';
     themeBtnSb.textContent = t === 'dark' ? '☀️ Clair' : '🌙 Sombre';
   }
   syncThemeLabel();
@@ -200,7 +201,7 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
       window.toggleTheme();
     } else {
       const cur = document.documentElement.getAttribute('data-theme') || 'dark';
-      const next = cur === 'dark' ? 'light' : 'dark';
+      const next = 'light';
       document.documentElement.setAttribute('data-theme', next);
       localStorage.setItem('aktivco_theme', next);
       const tb = document.getElementById('theme-btn');

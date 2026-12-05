@@ -538,3 +538,6 @@ tbody tr:hover td { background: var(--bg-row-hover); }
 /* RESPONSIVE */
 @media (max-width: 1100px) { .kpi-row { grid-template-columns: repeat(2,1fr); } .row2 { grid-template-columns: 1fr; } }
 @media (max-width: 768px)  { .sidebar { display: none; } .kpi-row { grid-template-columns: 1fr 1fr; } .form-row,.form-row-3 { grid-template-columns: 1fr; } .content { padding: 14px 16px 32px; } .topbar { padding: 0 16px; } }
+
+/* Verrouillage thème clair : masquage des boutons de bascule */
+#theme-btn, #ak-sb-theme, .theme-btn, [onclick*='toggleTheme'] { display: none !important; }

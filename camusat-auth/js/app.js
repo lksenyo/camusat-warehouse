@@ -1,3 +1,4 @@
+localStorage.setItem('camusat_theme','light'); localStorage.setItem('aktivco_theme','light'); document.documentElement.setAttribute('data-theme','light');
 // ═══════════════════════════════════════════
 //  CAMUSAT BF — app.js  (utilitaires communs)
 // ═══════════════════════════════════════════
@@ -32,13 +33,13 @@ function updateAlerteBadge() {
 
 // ─── Toggle thème dark/light ──────────────────────
 function initTheme() {
-  const saved = localStorage.getItem('camusat_theme') || 'dark';
+  const saved = 'light';
   document.documentElement.setAttribute('data-theme', saved);
   updateThemeIcon();
 }
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme') || 'dark';
-  const next = current === 'dark' ? 'light' : 'dark';
+  const next = 'light';
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('camusat_theme', next);
   updateThemeIcon();

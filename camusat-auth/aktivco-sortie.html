@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-theme="dark">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AKTIVCO — Nouvelle Demande de Sortie</title>
@@ -496,13 +496,13 @@ let sousTraitants   = [];
 
 // ── Theme ──────────────────────────────────────────────
 (function(){
-  const t = localStorage.getItem("aktivco_theme") || "dark";
+  const t = 'light';
   document.documentElement.setAttribute("data-theme", t);
   document.getElementById("theme-btn").textContent = t === "dark" ? "🌙" : "☀️";
 })();
 function toggleTheme(){
   const cur = document.documentElement.getAttribute("data-theme");
-  const next = cur === "dark" ? "light" : "dark";
+  const next = 'light';
   document.documentElement.setAttribute("data-theme", next);
   document.getElementById("theme-btn").textContent = next === "dark" ? "🌙" : "☀️";
   localStorage.setItem("aktivco_theme", next);
