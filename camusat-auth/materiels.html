@@ -183,7 +183,7 @@ function renderTable() {
   const slice = filtered.slice((currentPage-1)*PER_PAGE, currentPage*PER_PAGE);
   const totalQte = allMateriels.reduce((s,m) => s + (m.qte||0), 0);
 
-  document.getElementById('count-label').textContent = `${total} matériel${total>1?'s':''} · ${totalQte} unités totales`;
+  const lbl = document.getElementById('count-label'); if(lbl) lbl.textContent = ;
 
   const tbody = document.getElementById('tbl-body');
   if (!slice.length) {
