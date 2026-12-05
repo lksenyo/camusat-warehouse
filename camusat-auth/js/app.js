@@ -433,3 +433,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 });
+
+// Restauré depuis data.js
+function getStockStatus(m) {
+  if (m.qte === 0) return { label: 'Epuise', cls: 'status-epuise' };
+  if (m.qte <= m.seuil) return { label: 'Stock bas', cls: 'status-bas' };
+  return { label: 'OK', cls: 'status-ok' };
+}
