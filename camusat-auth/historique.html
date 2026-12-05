@@ -299,13 +299,13 @@ function renderTable() {
       <tr class="mv-main-row" data-idx="${start+i}">
         <td style="white-space:nowrap;font-size:12px;color:var(--text-muted);">${ds}</td>
         <td><span class="badge-type ${mv.type||''}">${mv.type==='sortie'?'↑ Sortie':mv.type==='entree'?'↓ Entrée':'⟳ Ajust.'}</span>${mv.statut==='annule'?' <span class="badge-type annule">✕ Annulé</span>':''}</td>
-        <td style="font-weight:600;">${mv.materiel_nom||'—'}</td>
+        <td style="font-weight:600;">${esc(mv.materiel_nom||'—')}</td>
         <td class="qty-cell ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</td>
-        <td>${mv.responsable||'—'}</td>
-        <td>${mv.beneficiaire||'—'}</td>
-        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${mv.destination||''}">${mv.destination||'—'}</td>
-        <td style="color:var(--text-muted);font-size:12px;">${mv.motif||'—'}</td>
-        <td style="font-size:12px;color:var(--text-muted);">${mv.bon||'—'}</td>
+        <td>${esc(mv.responsable||'—')}</td>
+        <td>${esc(mv.beneficiaire||'—')}</td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(mv.destination||'')}">${esc(mv.destination||'—')}</td>
+        <td style="color:var(--text-muted);font-size:12px;">${esc(mv.motif||'—')}</td>
+        <td style="font-size:12px;color:var(--text-muted);">${esc(mv.bon||'—')}</td>
         <td style="white-space:nowrap;">
           <button class="btn btn-ghost btn-xs" onclick="toggleDetail(${start+i})" title="Détail">
             <i class="ti ti-chevron-down" id="chev-${start+i}"></i>
@@ -518,12 +518,12 @@ function printFiche(idx) {
     <tr><th colspan="2">Informations du mouvement</th></tr>
     <tr><td>Référence bon</td><td><strong>${bon}</strong></td></tr>
     <tr><td>Date de sortie</td><td>${ds}</td></tr>
-    <tr><td>Matériel</td><td><strong>${mv.materiel_nom||'—'}</strong></td></tr>
+    <tr><td>Matériel</td><td><strong>${esc(mv.materiel_nom||'—')}</strong></td></tr>
     <tr><td>Référence matériel</td><td>${mv.materiel_id||'—'}</td></tr>
     <tr><td>Quantité sortie</td><td><strong style="font-size:16px;">${mv.qte} ${mv.unite||'U'}</strong></td></tr>
-    <tr><td>Destination / Site</td><td>${mv.destination||'—'}</td></tr>
-    <tr><td>Bénéficiaire</td><td>${mv.beneficiaire||'—'}</td></tr>
-    <tr><td>Responsable sortie</td><td>${mv.responsable||'—'}</td></tr>
+    <tr><td>Destination / Site</td><td>${esc(mv.destination||'—')}</td></tr>
+    <tr><td>Bénéficiaire</td><td>${esc(mv.beneficiaire||'—')}</td></tr>
+    <tr><td>Responsable sortie</td><td>${esc(mv.responsable||'—')}</td></tr>
     ${mv.motif ? `<tr><td>Motif</td><td>${mv.motif}</td></tr>` : ''}
     ${mv.observations ? `<tr><td>Observations</td><td>${mv.observations}</td></tr>` : ''}
   </table>

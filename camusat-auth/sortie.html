@@ -366,7 +366,7 @@ function renderMatMsList(mats) {
       <div class="ms-check"></div>
       <div>
         <div class="ms-item-name">${esc(m.nom)}</div>
-        <div class="ms-item-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong>${stock0?' · ÉPUISÉ':stockLow?' · BAS':''}</div>
+        <div class="ms-item-sub">${esc(m.ref||'—')} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong>${stock0?' · ÉPUISÉ':stockLow?' · BAS':''}</div>
       </div>
     </div>`;
   }).join('');
@@ -422,7 +422,7 @@ function renderBasket() {
     return `<div class="mat-basket-row" id="brow-${m.id}">
       <div class="mat-basket-info">
         <div class="mat-basket-name">${esc(m.nom)}</div>
-        <div class="mat-basket-sub">${m.ref||'—'} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong></div>
+        <div class="mat-basket-sub">${esc(m.ref||'—')} · Stock : <strong style="color:${sc}">${m.qte} ${esc(m.unite||'U')}</strong></div>
       </div>
       <div class="mat-basket-qty">
         <input class="form-input mat-basket-input" type="number" min="1" value="1"
@@ -784,8 +784,8 @@ async function loadData() {
     recentDiv.innerHTML = dataMv.mouvements.map(mv => `
       <div style="padding:10px 20px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;">
         <div style="flex:1;min-width:0;">
-          <div class="prod-name" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mv.materiel_nom||'—'}</div>
-          <div class="ref-date">${mv.destination||'—'}</div>
+          <div class="prod-name" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(mv.materiel_nom||'—')}</div>
+          <div class="ref-date">${esc(mv.destination||'—')}</div>
         </div>
         <div class="qty-out">−${mv.qte}</div>
       </div>`).join('');
