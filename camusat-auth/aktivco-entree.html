@@ -172,7 +172,6 @@ async function validerEntree(){
     sel.dataset.searchAttached = '1';
 
     let allOptions = [];
-    let isFiltering = false;
 
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:relative; margin-bottom:8px;';
@@ -204,8 +203,12 @@ async function validerEntree(){
     wrap.appendChild(countBadge);
     sel.parentNode.insertBefore(wrap, sel);
 
+    function updateCount(n) {
+      if (!allOptions.length) { countBadge.textContent = ''; return; }
+      countBadge.textContent = input.value.trim() ? `${n}/${allOptions.length}` : `${allOptions.length}`;
+    }
+
     function captureOptions() {
-      if (isFiltering) return;
       allOptions = Array.from(sel.options).map(o => ({
         value: o.value,
         text: o.textContent,
@@ -215,10 +218,10 @@ async function validerEntree(){
       updateCount(allOptions.length);
     }
 
-    function updateCount(n) {
-      if (!allOptions.length) { countBadge.textContent = ''; return; }
-      countBadge.textContent = input.value.trim() ? `${n}/${allOptions.length}` : `${allOptions.length}`;
-    }
+    const observer = new MutationObserver(() => {
+      captureOptions();
+      if (input.value.trim()) applyFilter();
+    });
 
     function applyFilter() {
       const q = norm(input.value.trim());
@@ -229,22 +232,30 @@ async function validerEntree(){
         ? allOptions.filter(o => terms.every(t => o.normText.includes(t)))
         : allOptions;
 
-      isFiltering = true;
-      sel.innerHTML = '';
+      // Déconnecter l'observateur pendant nos propres modifications DOM
+      observer.disconnect();
+
+      const frag = document.createDocumentFragment();
       if (filtered.length === 0) {
         const opt = document.createElement('option');
         opt.value = '';
         opt.textContent = 'Aucun article trouvé';
         opt.disabled = true;
-        sel.appendChild(opt);
+        frag.appendChild(opt);
       } else {
         filtered.forEach(o => {
           const opt = document.createElement('option');
           opt.value = o.value;
           opt.textContent = o.text;
           opt.disabled = o.disabled;
-          sel.appendChild(opt);
+          frag.appendChild(opt);
         });
+      }
+
+      sel.innerHTML = '';
+      sel.appendChild(frag);
+
+      if (filtered.length > 0) {
         if (filtered.some(o => o.value === currentVal)) {
           sel.value = currentVal;
         } else {
@@ -252,21 +263,15 @@ async function validerEntree(){
           sel.dispatchEvent(new Event('change', { bubbles: true }));
         }
       }
-      isFiltering = false;
+
       updateCount(filtered.length);
+      observer.observe(sel, { childList: true });
     }
 
     input.addEventListener('input', applyFilter);
 
-    const observer = new MutationObserver(() => {
-      if (!isFiltering) {
-        captureOptions();
-        if (input.value.trim()) applyFilter();
-      }
-    });
-    observer.observe(sel, { childList: true });
-
     captureOptions();
+    observer.observe(sel, { childList: true });
   }
 
   if (document.readyState === 'loading') {
