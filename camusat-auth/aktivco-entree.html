@@ -44,12 +44,6 @@ select:focus,input:focus{border-color:var(--accent)}
   const savedTheme = localStorage.getItem('aktivco_theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
 </script>
-
-<script>
-localStorage.setItem('theme', 'light');
-document.documentElement.classList.remove('dark');
-document.documentElement.setAttribute('data-theme', 'light');
-</script>
 </head>
 <body>
 

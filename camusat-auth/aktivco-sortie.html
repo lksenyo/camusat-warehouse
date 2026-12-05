@@ -327,12 +327,6 @@ tbody tr:hover td{background:var(--surface2)}
       .form-grid, .benef-row { grid-template-columns: 1fr; }
     }
 </style>
-
-<script>
-localStorage.setItem('theme', 'light');
-document.documentElement.classList.remove('dark');
-document.documentElement.setAttribute('data-theme', 'light');
-</script>
 </head>
 <body>
 
@@ -346,7 +340,7 @@ document.documentElement.setAttribute('data-theme', 'light');
     <a href="/aktivco-materiels.html" class="nav-link">Matériels</a>
     <a href="/aktivco-demandes.html" class="nav-link">Mes demandes</a>
     <a href="#" class="nav-link" onclick="logout();return false;">Déconnexion</a>
-    
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Changer le thème">🌙</button>
   </div>
 </header>
 
