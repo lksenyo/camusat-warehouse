@@ -37,10 +37,37 @@ var VALIDEURS_N1 = ["om_manager"];
 var VALIDEURS_N2 = ["directeur_operations"];
 var EXECUTANTS   = ["gestionnaire_stock"];
 
-async function hashPassword(password) {
+async function hashSha256Legacy(password) {
   const data = new TextEncoder().encode(password);
   const hash = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,"0")).join("");
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
+  const saltHex = Array.from(salt).map(b => b.toString(16).padStart(2,"0")).join("");
+  const hashHex = Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2,"0")).join("");
+  return `pbkdf2$100000$${saltHex}$${hashHex}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (!stored || typeof stored !== "string") return false;
+  if (stored.startsWith("pbkdf2$")) {
+    const parts = stored.split("$");
+    if (parts.length !== 4) return false;
+    const iterations = parseInt(parts[1], 10);
+    const salt = new Uint8Array(parts[2].match(/.{2}/g).map(h => parseInt(h, 16)));
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations, hash: "SHA-256" }, key, 256);
+    const hashHex = Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2,"0")).join("");
+    return hashHex === parts[3];
+  }
+  if (/^[a-f0-9]{64}$/i.test(stored)) {
+    return (await hashSha256Legacy(password)) === stored;
+  }
+  return false;
 }
 
 function getCORS(request) {
@@ -575,15 +602,17 @@ export default {
           ).bind(email).first();
           if (attempts && attempts.cnt >= 10) return err("Trop de tentatives échouées. Réessayez dans 15 minutes.", 429);
         } catch(e) {}
-        const hashed = await hashPassword(mot_de_passe);
         let user = await env.DB.prepare(
-          "SELECT * FROM utilisateurs WHERE email = ? AND mot_de_passe = ? AND actif = 1"
-        ).bind(email, hashed).first();
-        if (!user) {
-          user = await env.DB.prepare(
-            "SELECT * FROM utilisateurs WHERE email = ? AND mot_de_passe = ? AND actif = 1"
-          ).bind(email, mot_de_passe).first();
-          if (user) await env.DB.prepare("UPDATE utilisateurs SET mot_de_passe = ? WHERE id = ?").bind(hashed, user.id).run();
+          "SELECT * FROM utilisateurs WHERE email = ? AND actif = 1"
+        ).bind(email).first();
+        if (user) {
+          const valid = await verifyPassword(mot_de_passe, user.mot_de_passe);
+          if (!valid) {
+            user = null;
+          } else if (!user.mot_de_passe.startsWith("pbkdf2$")) {
+            const upgraded = await hashPassword(mot_de_passe);
+            await env.DB.prepare("UPDATE utilisateurs SET mot_de_passe = ? WHERE id = ?").bind(upgraded, user.id).run();
+          }
         }
         if (!user) {
           try { await env.DB.prepare("INSERT INTO login_attempts (email) VALUES (?)").bind(email).run(); } catch(e) {}
@@ -621,11 +650,9 @@ export default {
         const { ancien_mot_de_passe, nouveau_mot_de_passe } = await request.json();
         if (!ancien_mot_de_passe || !nouveau_mot_de_passe) return err("Champs manquants.");
         if (nouveau_mot_de_passe.length < 6) return err("Le mot de passe doit contenir au moins 6 caractères.");
-        const hashedOld = await hashPassword(ancien_mot_de_passe);
+        const user = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id = ?").bind(session.uid).first();
+        if (!user || !(await verifyPassword(ancien_mot_de_passe, user.mot_de_passe))) return err("Mot de passe actuel incorrect.", 403);
         const hashedNew = await hashPassword(nouveau_mot_de_passe);
-        let user = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id = ? AND mot_de_passe = ?").bind(session.uid, hashedOld).first();
-        if (!user) user = await env.DB.prepare("SELECT * FROM utilisateurs WHERE id = ? AND mot_de_passe = ?").bind(session.uid, ancien_mot_de_passe).first();
-        if (!user) return err("Mot de passe actuel incorrect.", 403);
         const currentToken = getToken(request);
         await env.DB.batch([
           env.DB.prepare("UPDATE utilisateurs SET mot_de_passe = ?, premier_connexion = 0 WHERE id = ?").bind(hashedNew, session.uid),
@@ -1561,7 +1588,7 @@ export default {
       }
 
       // ── Auth AKTIVCO (login direct, pour utilisateurs AKTIVCO standalone) ──
-      if (path === "/api/aktivco/login" && method === "POST") {
+      if (path === "/api/aktivco/login" && method === "POST") { return err("Connexion directe désactivée. Connectez-vous via le portail CAMUSAT.", 403);
         const {email, mot_de_passe} = await request.json();
         const u = await env.DB.prepare("SELECT * FROM aktivco_utilisateurs WHERE email=? AND actif=1").bind(email).first();
         if (!u) return err("Email ou mot de passe incorrect.", 401);
