@@ -41,7 +41,7 @@ const user  = JSON.parse(localStorage.getItem('camusat_user')||'null');
 if(!token||!user) window.location.href='login.html';
 if(!['om_manager','directeur_operations','admin','gestionnaire_stock'].includes(user?.role) && user?.email!=='eouedraogo@camusat.com') window.location.href='index.html';
 
-const ROLE_LABELS={admin:'Administrateur',gestionnaire_stock:'Gestionnaire de Stock',chef_projet:'Chef Projet ESCO',om_manager:'O&M (S1)',directeur_operations:'Directeur des Opérations (S2)'};
+const ROLE_LABELS={admin:'Administrateur',gestionnaire_stock:'Gestionnaire de Stock',chef_projet:'Chef Projet ESCO',chef_projet_gc:'Chef Projet GC',chef_projet_fo:'Chef Projet FO',om_manager:'O&M (S1)',directeur_operations:'Directeur des Opérations (S2)'};
 const STATUT_LABELS={
   en_attente_n1:{label:'En attente S1',  cls:'badge-attente'},
   en_attente_n2:{label:'En attente S2',  cls:'badge-attente'},

@@ -117,7 +117,7 @@
 const _token = localStorage.getItem("camusat_token");
 const _user  = JSON.parse(localStorage.getItem("camusat_user") || "null");
 if (!_token || !_user) { window.location.href = "login.html"; }
-const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager'];
+const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager','chef_projet_gc','chef_projet_fo'];
 const SORTIE_ALLOWED = ['admin','gestionnaire_stock','om_manager','chef_projet','directeur_operations',...DEMANDEURS_ROLES];
 if (!SORTIE_ALLOWED.includes(_user?.role) && !_user?.est_demandeur) {
   alert("Accès non autorisé."); window.location.href = "index.html";
