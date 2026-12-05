@@ -144,9 +144,9 @@ localStorage.setItem('camusat_theme','light'); localStorage.setItem('aktivco_the
       <a class="ak-sb-item ${activePage==='import'?'active':''}" href="/aktivco-import.html">${icons.catalogue}<span>Import Stock</span></a>
     
 <div class="ak-sb-sec">Suivi</div>
-      <a class="ak-sb-item ${activePage==='historique'?'active':''}" href="/historique.html">${icons.historique}<span>Historique</span></a>
-      <a class="ak-sb-item ${activePage==='stats'?'active':''}" href="/stats.html">${icons.stats}<span>Statistiques</span></a>
-      <a class="ak-sb-item ${activePage==='validation'?'active':''}" href="/validation.html">${icons.validations}<span>Validations</span></a>
+      <a class="ak-sb-item ${activePage==='historique'?'active':''}" href="/aktivco-historique.html">${icons.historique}<span>Historique</span></a>
+      <a class="ak-sb-item ${activePage==='stats'?'active':''}" href="/aktivco-stats.html">${icons.stats}<span>Statistiques</span></a>
+      <a class="ak-sb-item ${activePage==='validation'?'active':''}" href="/aktivco-validations.html">${icons.validations}<span>Validations</span></a>
 
 ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>` : ''}
 <div class="ak-sb-sec">Espace</div>

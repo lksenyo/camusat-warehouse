@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Historique — AKTIVCO Stock</title>
+<style>
+  :root { --bg:#f8fafc; --surface:#ffffff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; --accent:#d97706; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; }
+  .topbar-left { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; }
+  .wrap { max-width:1200px; margin:24px auto; padding:0 20px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px; }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  input, select { padding:8px 12px; border:1px solid var(--border); border-radius:7px; font-size:13px; background:#fff; }
+  input { flex:1; min-width:220px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); }
+  th { font-size:11px; text-transform:uppercase; color:var(--muted); background:#f8fafc; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:600; background:#f1f5f9; color:#334155; }
+  .b-ok { background:#dcfce7; color:#166534; }
+  .b-warn { background:#fef3c7; color:#92400e; }
+  .b-err { background:#fee2e2; color:#991b1b; }
+  .btn { padding:5px 10px; border-radius:6px; border:1px solid var(--border); background:#fff; color:var(--text); text-decoration:none; font-size:12px; }
+  .btn:hover { background:#f1f5f9; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-left"><span>AKTIVCO — Historique des mouvements</span></div>
+</div>
+<div class="wrap">
+  <div class="card">
+    <div class="toolbar">
+      <input id="q" type="text" placeholder="Rechercher par référence, site, technicien, typologie...">
+      <select id="f-statut"><option value="">Tous les statuts</option></select>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Référence</th><th>Typologie</th><th>Demandeur / Tech</th><th>Site / Base</th><th>Statut</th><th>Bon</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Chargement...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>window.AKTIVCO_ACTIVE_PAGE = 'historique';</script>
+<script src="/js/aktivco-sidebar.js?v=20261206"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const token = localStorage.getItem('aktivco_token') || localStorage.getItem('camusat_token') || localStorage.getItem('token') || '';
+let rows = [];
+
+function badgeCls(s) {
+  const v = (s || '').toLowerCase();
+  if (v.includes('approuv') || v.includes('valid') || v.includes('livr') || v.includes('clot')) return 'badge b-ok';
+  if (v.includes('rejet') || v.includes('refus') || v.includes('annul')) return 'badge b-err';
+  return 'badge b-warn';
+}
+
+function render() {
+  const q = document.getElementById('q').value.toLowerCase();
+  const st = document.getElementById('f-statut').value;
+  const list = rows.filter(r => {
+    const txt = JSON.stringify(r).toLowerCase();
+    const okQ = !q || txt.includes(q);
+    const okS = !st || (r.statut || r.status || '') === st;
+    return okQ && okS;
+  });
+  const tb = document.getElementById('tbody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Aucun mouvement trouvé.</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(r => {
+    const dt = (r.created_at || r.date_demande || r.date || '').toString().slice(0, 16).replace('T', ' ');
+    const ref = r.reference || r.ref || r.numero || ('#' + (r.id || ''));
+    const typo = r.typologie || r.typologie_nom || r.type || '—';
+    const tech = r.technicien_nom || r.demandeur_nom || r.user_nom || '—';
+    const site = r.site_nom || r.base_nom || r.site || '—';
+    const statut = r.statut || r.status || 'En cours';
+    return `<tr>
+      <td>${dt || '—'}</td>
+      <td><strong>${ref}</strong></td>
+      <td>${typo}</td>
+      <td>${tech}</td>
+      <td>${site}</td>
+      <td><span class="${badgeCls(statut)}">${statut}</span></td>
+      <td><a class="btn" href="/aktivco-bon.html?id=${encodeURIComponent(r.id || '')}">Voir</a></td>
+    </tr>`;
+  }).join('');
+}
+
+async function init() {
+  try {
+    const res = await fetch(`${API}/api/aktivco/demandes`, { headers: { 'Authorization': `Bearer ${token}` } });
+    const data = await res.json();
+    rows = Array.isArray(data) ? data : (data.demandes || data.data || []);
+    const statuts = [...new Set(rows.map(r => r.statut || r.status).filter(Boolean))];
+    const sel = document.getElementById('f-statut');
+    sel.innerHTML = '<option value="">Tous les statuts</option>' + statuts.map(s => `<option value="${s}">${s}</option>`).join('');
+    render();
+  } catch (e) {
+    document.getElementById('tbody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:#b91c1c;padding:24px;">Erreur de chargement des données AKTIVCO.</td></tr>';
+  }
+}
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('f-statut').addEventListener('change', render);
+init();
+</script>
+</body>
+</html>

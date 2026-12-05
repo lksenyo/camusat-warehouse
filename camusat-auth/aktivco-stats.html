@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statistiques — AKTIVCO Stock</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#f8fafc; --surface:#ffffff; --border:#e2e8f0; --text:#0f172a; --muted:#64748b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+  .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; }
+  .topbar-left { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; }
+  .wrap { max-width:1200px; margin:24px auto; padding:0 20px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:20px; }
+  .kpi { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .kpi-lbl { font-size:11px; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .kpi-val { font-size:26px; font-weight:700; margin-top:6px; color:#0f172a; }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:18px; }
+  .card h3 { font-size:14px; margin-bottom:14px; color:#334155; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-left"><span>AKTIVCO — Statistiques</span></div>
+</div>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-lbl">Articles catalogue</div><div class="kpi-val" id="k-art">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">Quantité totale en stock</div><div class="kpi-val" id="k-qte">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">Articles en rupture (0)</div><div class="kpi-val" id="k-rup" style="color:#dc2626">—</div></div>
+    <div class="kpi"><div class="kpi-lbl">Total demandes</div><div class="kpi-val" id="k-dem">—</div></div>
+  </div>
+  <div class="charts">
+    <div class="card"><h3>Demandes par statut</h3><canvas id="c-statut" height="220"></canvas></div>
+    <div class="card"><h3>Demandes par typologie</h3><canvas id="c-typo" height="220"></canvas></div>
+  </div>
+</div>
+<script>window.AKTIVCO_ACTIVE_PAGE = 'stats';</script>
+<script src="/js/aktivco-sidebar.js?v=20261206"></script>
+<script>
+const API = 'https://camusat-api.mhamed-skhiri.workers.dev';
+const token = localStorage.getItem('aktivco_token') || localStorage.getItem('camusat_token') || localStorage.getItem('token') || '';
+
+async function init() {
+  try {
+    const [rArt, rDem] = await Promise.all([
+      fetch(`${API}/api/aktivco/articles`, { headers: { 'Authorization': `Bearer ${token}` } }),
+      fetch(`${API}/api/aktivco/demandes`, { headers: { 'Authorization': `Bearer ${token}` } })
+    ]);
+    const dArt = await rArt.json();
+    const dDem = await rDem.json();
+    const articles = Array.isArray(dArt) ? dArt : (dArt.articles || dArt.data || []);
+    const demandes = Array.isArray(dDem) ? dDem : (dDem.demandes || dDem.data || []);
+
+    const totalQte = articles.reduce((s, a) => s + Number(a.stock ?? a.qte ?? a.quantite ?? 0), 0);
+    const ruptures = articles.filter(a => Number(a.stock ?? a.qte ?? a.quantite ?? 0) <= 0).length;
+
+    document.getElementById('k-art').textContent = articles.length;
+    document.getElementById('k-qte').textContent = totalQte.toLocaleString('fr-FR');
+    document.getElementById('k-rup').textContent = ruptures;
+    document.getElementById('k-dem').textContent = demandes.length;
+
+    const byStatut = {};
+    const byTypo = {};
+    demandes.forEach(d => {
+      const s = d.statut || d.status || 'Inconnu';
+      const t = d.typologie || d.typologie_nom || d.type || 'Autre';
+      byStatut[s] = (byStatut[s] || 0) + 1;
+      byTypo[t] = (byTypo[t] || 0) + 1;
+    });
+
+    new Chart(document.getElementById('c-statut'), {
+      type: 'doughnut',
+      data: { labels: Object.keys(byStatut), datasets: [{ data: Object.values(byStatut), backgroundColor: ['#f59e0b','#10b981','#3b82f6','#ef4444','#8b5cf6','#64748b'] }] },
+      options: { plugins: { legend: { position: 'bottom' } } }
+    });
+
+    new Chart(document.getElementById('c-typo'), {
+      type: 'bar',
+      data: { labels: Object.keys(byTypo), datasets: [{ label: 'Demandes', data: Object.values(byTypo), backgroundColor: '#d97706', borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+  } catch (e) {
+    console.error(e);
+  }
+}
+init();
+</script>
+</body>
+</html>
