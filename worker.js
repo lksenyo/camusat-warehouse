@@ -1377,19 +1377,21 @@ export default {
 
           stmts.push(env.DB.prepare("UPDATE materiels SET qte=? WHERE id=?").bind(newQte, demande.materiel_id));
 
-          if (demande.base_id) {
+          const isSortieBase = (demande.destination_type === "sortie_base") || !!demande.base_destination_id;
+          const targetBaseId = demande.base_destination_id || demande.base_id;
+          if (isSortieBase && targetBaseId) {
             const existingSb = await env.DB.prepare(
               "SELECT id FROM stock_base WHERE base_id=? AND materiel_id=?"
-            ).bind(demande.base_id, demande.materiel_id).first();
+            ).bind(targetBaseId, demande.materiel_id).first();
             if (existingSb) {
               stmts.push(env.DB.prepare(
                 "UPDATE stock_base SET qte=qte+?, updated_at=datetime('now') WHERE base_id=? AND materiel_id=?"
-              ).bind(qteNum, demande.base_id, demande.materiel_id));
+              ).bind(qteNum, targetBaseId, demande.materiel_id));
             } else {
               const sbId = crypto.randomUUID();
               stmts.push(env.DB.prepare(
                 "INSERT INTO stock_base (id,base_id,materiel_id,materiel_nom,unite,qte,updated_at,societe) VALUES(?,?,?,?,?,?,datetime('now'),?)"
-              ).bind(sbId, demande.base_id, demande.materiel_id, demande.materiel_nom||mat.nom, demande.unite||mat.unite||"U", qteNum, socMov));
+              ).bind(sbId, targetBaseId, demande.materiel_id, demande.materiel_nom||mat.nom, demande.unite||mat.unite||"U", qteNum, socMov));
             }
           }
 
