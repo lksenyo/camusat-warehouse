@@ -1597,10 +1597,50 @@ export default {
               updated_at=datetime('now')
           `).bind(targetId, s, c, r, i, h, st, v).run();
 
+                    try {
+            const targetUser = await env.DB.prepare("SELECT nom, email FROM utilisateurs WHERE id=?").bind(targetId).first();
+            const cible = targetUser ? (targetUser.nom + " (" + targetUser.email + ")") : ("ID #" + targetId);
+            const details = "sortie=" + s + ", catalogue=" + c + ", retour=" + r + ", import=" + i + ", historique=" + h + ", stats=" + st + ", validations=" + v;
+            await env.DB.prepare(
+              "INSERT INTO aktivco_audit_log (utilisateur_id, utilisateur_nom, action, cible, details) VALUES (?, ?, 'MODIFICATION_DROITS', ?, ?)"
+            ).bind(caller.id, caller.nom || caller.email, cible, details).run();
+          } catch (_) {}
           return new Response(JSON.stringify({ ok: true }), { status: 200, headers: corsH });
         }
       }
       // __AKTIVCO_DROITS_ROUTES_END__
+
+      // __AKTIVCO_AUDIT_ROUTES_START__
+      if (path === "/api/aktivco/audit" && method === "GET") {
+        const corsH = { ...getCORS(request), "Content-Type": "application/json" };
+        const authH = request.headers.get("Authorization") || "";
+        const tok = authH.replace(/^Bearer\s+/i, "").trim();
+        if (!tok) return new Response(JSON.stringify({ ok: false, error: "Non authentifié" }), { status: 401, headers: corsH });
+
+        let caller = await env.DB.prepare(
+          "SELECT u.id, u.nom, u.email, u.role AS cm_role, u.role AS ak_role FROM aktivco_utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+        ).bind(tok).first();
+        if (!caller) {
+          caller = await env.DB.prepare(
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN aktivco_sessions s ON s.user_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.token=? AND s.expires_at>datetime('now') AND u.actif=1"
+          ).bind(tok).first();
+        }
+        if (!caller) {
+          caller = await env.DB.prepare(
+            "SELECT u.id, u.nom, u.email, u.role AS cm_role, a.role AS ak_role FROM utilisateurs u JOIN sessions s ON s.utilisateur_id=u.id LEFT JOIN aktivco_acces a ON a.utilisateur_id=u.id WHERE s.id=? AND s.expire_le>datetime('now') AND u.actif=1"
+          ).bind(tok).first();
+        }
+        if (!caller) return new Response(JSON.stringify({ ok: false, error: "Session invalide" }), { status: 401, headers: corsH });
+
+        const isAdmin = String(caller.ak_role || "").toLowerCase().includes("admin") || String(caller.cm_role || "").toLowerCase().includes("admin");
+        if (!isAdmin) return new Response(JSON.stringify({ ok: false, error: "Accès réservé aux administrateurs" }), { status: 403, headers: corsH });
+
+        const { results } = await env.DB.prepare(
+          "SELECT id, utilisateur_id, utilisateur_nom, action, cible, details, created_at FROM aktivco_audit_log ORDER BY id DESC LIMIT 200"
+        ).all();
+        return new Response(JSON.stringify({ ok: true, logs: results || [] }), { status: 200, headers: corsH });
+      }
+      // __AKTIVCO_AUDIT_ROUTES_END__
       // ── Accès AKTIVCO depuis session CAMUSAT ──
       // POST /api/aktivco/access-token — échange token CAMUSAT → token AKTIVCO
       if (path === "/api/aktivco/access-token" && method === "POST") {

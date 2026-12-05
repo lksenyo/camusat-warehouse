@@ -336,7 +336,8 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
     'aktivco-stats.html': 'statistiques',
     'aktivco-validations.html': 'validations',
     'aktivco-admin.html': '__admin__',
-    'aktivco-droits.html': '__admin__'
+    'aktivco-droits.html': '__admin__',
+    'aktivco-audit.html': '__admin__'
   };
   const page = window.location.pathname.split('/').pop().toLowerCase();
   const req = PAGE_RIGHT[page];
@@ -361,3 +362,23 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
   enforceUrlRight();
 })();
 // __AKTIVCO_URL_GUARD_END__
+// __AKTIVCO_AUDIT_LINK_START__
+(function () {
+  function injectAuditLink() {
+    if (document.querySelector('a[href*="aktivco-audit.html"]')) return;
+    const droitsLink = document.querySelector('a[href*="aktivco-droits.html"]') || document.querySelector('a[href*="aktivco-admin.html"]');
+    if (!droitsLink) return;
+    const clone = droitsLink.cloneNode(true);
+    clone.setAttribute('href', 'aktivco-audit.html');
+    const isCurrent = window.location.pathname.toLowerCase().includes('aktivco-audit.html');
+    clone.classList.toggle('active', isCurrent);
+    if (isCurrent) droitsLink.classList.remove('active');
+    const span = clone.querySelector('span');
+    if (span) span.textContent = "Journal d'audit";
+    else clone.textContent = "Journal d'audit";
+    droitsLink.insertAdjacentElement('afterend', clone);
+  }
+  setTimeout(injectAuditLink, 260);
+  document.addEventListener('DOMContentLoaded', () => setTimeout(injectAuditLink, 260));
+})();
+// __AKTIVCO_AUDIT_LINK_END__

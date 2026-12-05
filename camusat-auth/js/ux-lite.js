@@ -80,3 +80,41 @@
     setTimeout(loadValidationBadge, 300);
   }
 })();
+// __UX_CSV_EXPORT_START__
+(function () {
+  const page = window.location.pathname.split('/').pop().toLowerCase();
+  if (!['aktivco-materiels.html', 'aktivco-historique.html', 'materiels.html', 'historique.html'].includes(page)) return;
+
+  function exportVisibleTable() {
+    const tables = Array.from(document.querySelectorAll('table')).filter(t => t.offsetParent !== null);
+    const table = tables[0];
+    if (!table) { alert('Aucun tableau à exporter.'); return; }
+
+    const rows = Array.from(table.querySelectorAll('tr')).filter(tr => tr.offsetParent !== null);
+    const csvRows = rows.map(tr => {
+      const cells = Array.from(tr.querySelectorAll('th, td'));
+      return cells.map(c => `"${(c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""')}"`).join(';');
+    }).filter(Boolean);
+
+    const csv = '\uFEFF' + csvRows.join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `${page.replace('.html', '')}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
+  function addExportBtn() {
+    if (document.getElementById('ux-csv-export-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'ux-csv-export-btn';
+    btn.type = 'button';
+    btn.textContent = 'Exporter Excel (CSV)';
+    btn.style.cssText = 'position:fixed;bottom:22px;right:24px;z-index:9990;padding:10px 16px;border-radius:10px;border:none;background:#0f172a;color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,0.22);';
+    btn.addEventListener('click', exportVisibleTable);
+    document.body.appendChild(btn);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addExportBtn);
+  else addExportBtn();
+})();
+// __UX_CSV_EXPORT_END__
