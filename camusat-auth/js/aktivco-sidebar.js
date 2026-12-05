@@ -268,3 +268,21 @@ ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${a
   setTimeout(applyAktivcoMenuPermissions, 150);
 })();
 // __AKTIVCO_ROLE_GUARD_END__
+// __AKTIVCO_LOGO_SIZE_START__
+(function () {
+  if (document.getElementById('ak-logo-size-style')) return;
+  const st = document.createElement('style');
+  st.id = 'ak-logo-size-style';
+  st.textContent = `
+    img[src*="aktivco" i],
+    img[alt*="aktivco" i] {
+      height: 40px !important;
+      max-height: 44px !important;
+      width: auto !important;
+      max-width: 155px !important;
+      object-fit: contain !important;
+    }
+  `;
+  document.head.appendChild(st);
+})();
+// __AKTIVCO_LOGO_SIZE_END__
