@@ -216,10 +216,10 @@ function renderTable(){
     if (d.statut==="en_attente_n1" && USER.role==="validateur_n1")
       actions += ` <button class="btn-action btn-ok" onclick="valider(${d.id},'approuver')">✓</button>
                    <button class="btn-action btn-rej" onclick="valider(${d.id},'rejeter')">✗</button>`;
-    if (d.statut==="en_attente_final" && USER.role==="validateur_final")
+    if (d.statut==="en_attente_final" && (USER.email||"").toLowerCase()==="amangane@camusat.com")
       actions += ` <button class="btn-action btn-ok" onclick="valider(${d.id},'approuver')">✓</button>
                    <button class="btn-action btn-rej" onclick="valider(${d.id},'rejeter')">✗</button>`;
-    if (d.statut==="approuve" && USER.role==="gestionnaire")
+    if (d.statut==="approuve" && USER.role==="gestionnaire" && (USER.email||"").toLowerCase()==="icoulibaly@camusat.com")
       actions += ` <button class="btn-action btn-exec" onclick="viewDemande(${d.id})">Exécuter →</button>`;
     if (d.statut==="execute")
       actions += ` <button class="btn-action btn-bon" onclick="imprimerBon(${d.id})">Bon</button>`;
@@ -254,7 +254,7 @@ async function viewDemande(id){
     ${dem.commentaire_final?`<div class="info-row" style="grid-column:span 2"><label>Commentaire Final</label><span>${dem.commentaire_final}</span></div>`:''}
   `;
 
-  const isGestExec = dem.statut==="approuve" && USER.role==="gestionnaire";
+  const isGestExec = dem.statut==="approuve" && USER.role==="gestionnaire" && (USER.email||"").toLowerCase()==="icoulibaly@camusat.com";
   if (isGestExec) {
     currentItemsForExec = d.items;
     currentDemandeIdForExec = dem.id;
@@ -290,7 +290,7 @@ async function viewDemande(id){
   let aw = "";
   if (dem.statut==="en_attente_n1" && USER.role==="validateur_n1") {
     aw = actionForm(dem.id, "N1");
-  } else if (dem.statut==="en_attente_final" && USER.role==="validateur_final") {
+  } else if (dem.statut==="en_attente_final" && (USER.email||"").toLowerCase()==="amangane@camusat.com") {
     aw = actionForm(dem.id, "Final");
   } else if (isGestExec) {
     aw = `<div class="action-row" style="margin-top:16px">

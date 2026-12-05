@@ -1822,7 +1822,7 @@ export default {
           } catch (e) {}
         }
         const r = await env.DB.prepare(
-          "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,beneficiaire_type,beneficiaire_id,beneficiaire_nom,statut,initiateur_id) VALUES (?,?,?,?,?,?,?,'en_attente_n1',?) RETURNING id"
+          "INSERT INTO aktivco_demandes (lot,site_nom,projet_code,typology_id,beneficiaire_type,beneficiaire_id,beneficiaire_nom,statut,initiateur_id) VALUES (?,?,?,?,?,?,?,'en_attente_final',?) RETURNING id"
         ).bind(lot, siteClean, projet_code||null, typology_id||null, beneficiaire_type||null, beneficiaire_id ? String(beneficiaire_id) : null, beneficiaire_nom||null, sess.id).first();
         const did = r.id;
         // Insert items
@@ -1833,7 +1833,7 @@ export default {
         await env.DB.prepare("UPDATE aktivco_demandes SET date_soumission=datetime('now') WHERE id=?").bind(did).run();
         // Notifier les validateurs N1
         try {
-          const vn1s = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE role='validateur_n1' AND actif=1").all();
+          const vn1s = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE LOWER(email)='amangane@camusat.com' AND actif=1 LIMIT 1").all();
           const ref = `AK-${String(did).padStart(4,"0")}`;
           const sujet = `[AKTIVCO] Nouvelle demande ${ref} — Action requise`;
           const htmlNotif = (dest) => `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px">
@@ -1885,7 +1885,7 @@ export default {
           }
           return json({ ok: true });
         }
-        if (d.statut === "en_attente_final" && sess.role === "validateur_final") {
+        if (d.statut === "en_attente_final" && (sess.email || "").toLowerCase() === "amangane@camusat.com") {
           if (action === "rejeter") {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='rejete',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
             try {
@@ -1898,7 +1898,7 @@ export default {
             await env.DB.prepare("UPDATE aktivco_demandes SET statut='approuve',validateur_final_id=?,commentaire_final=?,date_validation_final=datetime('now') WHERE id=?").bind(sess.id,commentaire||null,did).run();
             // Notifier les gestionnaires
             try {
-              const gests = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE role='gestionnaire' AND actif=1").all();
+              const gests = await env.DB.prepare("SELECT nom,email FROM aktivco_utilisateurs WHERE LOWER(email)='icoulibaly@camusat.com' AND actif=1 LIMIT 1").all();
               const htmlGest = (dest) => `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;background:#f8fafc;padding:24px;border-radius:12px"><h2 style="color:#276749">📦 Demande ${ref} approuvée — À exécuter</h2><p>Bonjour <strong>${dest}</strong>,</p><p>La demande ${ref} (Site: <strong>${d.site_nom||"—"}</strong>, Projet: <strong>${d.projet_code||"—"}</strong>) a été approuvée. Veuillez procéder à la sortie du matériel.</p><p style="text-align:center"><a href="https://camusat-warehouse.pages.dev/aktivco-demandes.html" style="background:#f6ad55;color:#000;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold">Exécuter dans AKTIVCO →</a></p></div>`;
               for (const g of (gests.results||[])) await mail(g.email, `[AKTIVCO] Demande ${ref} — Sortie à effectuer`, htmlGest(g.nom));
             } catch(e) {}
@@ -1910,7 +1910,7 @@ export default {
 
       if (/^\/api\/aktivco\/demandes\/\d+\/executer$/.test(path) && method === "POST") {
         const sess = await getAKSession(request);
-        if (!sess || sess.role !== "gestionnaire") return err("Accès refusé.", 403);
+        if (!sess || sess.role !== "gestionnaire" || (sess.email || "").toLowerCase() !== "icoulibaly@camusat.com") return err("Accès refusé : seul le gestionnaire exécuteur (icoulibaly@camusat.com) peut exécuter la sortie.", 403);
         const did = path.split("/")[4];
         const d = await env.DB.prepare("SELECT * FROM aktivco_demandes WHERE id=? AND statut='approuve'").bind(did).first();
         if (!d) return err("Demande introuvable ou non approuvée.", 404);

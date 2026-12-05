@@ -892,7 +892,7 @@ async function soumettre(){
     });
     const d = await r.json();
     if (!d.ok){ btn.disabled=false; return showMsg(d.error||"Erreur lors de la soumission.", false); }
-    showMsg(`✅ Demande #${d.id} soumise — en attente de validation N1.`, true);
+    showMsg(`✅ Demande #${d.id} soumise — en attente de validation finale.`, true);
     setTimeout(()=>window.location="/aktivco-demandes.html", 2200);
   } catch(e){ btn.disabled=false; showMsg("Erreur réseau.", false); }
 }
