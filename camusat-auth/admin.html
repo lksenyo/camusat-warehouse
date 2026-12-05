@@ -30,6 +30,11 @@ const ROLE_LABELS = {
   backoffice:              'Backoffice',
   responsable_visibilite:  'Responsable Visibilité',
   superviseur_esco:        'Superviseur ESCO',
+  observateur:             'Observateur',
+  pm_cm:                   'PM/CM Planner',
+  rollout_manager:         'Rollout Manager',
+  chef_projet_gc:          'Chef Projet GC',
+  chef_projet_fo:          'Chef Projet FO',
 };
 
 let editId = null;
@@ -75,6 +80,8 @@ document.getElementById('app').innerHTML = `
             <option value="gestionnaire_stock">Gestionnaire de Stock</option>
             <option value="om_manager">O&M (S1)</option>
             <option value="chef_projet">Chef Projet ESCO</option>
+            <option value="chef_projet_gc">Chef Projet GC</option>
+            <option value="chef_projet_fo">Chef Projet FO</option>
             <option value="directeur_operations">Directeur des Opérations</option>
             <option value="admin">Administrateur</option>
           </select>
@@ -293,6 +300,8 @@ function openUserModal(id = null) {
     <optgroup label="Valideurs">
       <option value="om_manager">O&M (S1)</option>
       <option value="chef_projet">Chef Projet ESCO</option>
+            <option value="chef_projet_gc">Chef Projet GC</option>
+            <option value="chef_projet_fo">Chef Projet FO</option>
       <option value="directeur_operations">Directeur des Opérations (S2)</option>
     </optgroup>
     <optgroup label="Demandeurs">
@@ -304,6 +313,8 @@ function openUserModal(id = null) {
       <option value="observateur">Observateur</option>
       <option value="pm_cm">PM/CM Planner</option>
       <option value="rollout_manager">Rollout Manager</option>
+      <option value="chef_projet_gc">Chef Projet GC</option>
+      <option value="chef_projet_fo">Chef Projet FO</option>
     </optgroup>`;
 
   const overlay = document.createElement('div');

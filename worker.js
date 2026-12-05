@@ -19,6 +19,8 @@ var ROLES = {
   observateur:            "Observateur",
   pm_cm:                  "PM/CM Planner",
   rollout_manager:        "Rollout Manager",
+  chef_projet_gc:         "Chef Projet GC",
+  chef_projet_fo:         "Chef Projet FO",
 };
 
 var PERMS_DEFS = {
@@ -30,7 +32,7 @@ var PERMS_DEFS = {
   demandes:   "Demandes de sortie",
 };
 
-var DEMANDEURS   = ["fme","regional_manager","backoffice","responsable_visibilite","superviseur_esco","pm_cm","rollout_manager"];
+var DEMANDEURS   = ["fme","regional_manager","backoffice","responsable_visibilite","superviseur_esco","pm_cm","rollout_manager","chef_projet_gc","chef_projet_fo"];
 var VALIDEURS_N1 = ["om_manager"];
 var VALIDEURS_N2 = ["directeur_operations"];
 var EXECUTANTS   = ["gestionnaire_stock"];
@@ -1229,26 +1231,36 @@ export default {
         if (matCheck.qte < qteNum) return err(`Stock insuffisant : ${matCheck.qte} disponibles.`);
         const societeD = bodyD.societe || url.searchParams.get("societe") || "camusat";
         const uniteVal = unite || matCheck.unite || "unité";
+        const isDirectS2 = ["chef_projet_gc", "chef_projet_fo"].includes(session.role);
+        const statutInit = isDirectS2 ? "en_attente_n2" : "en_attente_n1";
         const result = await env.DB.prepare(
           `INSERT INTO demandes_sortie
-            (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, societe, destination_type, base_destination_id, base_id, regional_manager, observations, bon)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+            (materiel_id, materiel_nom, unite, quantite, demandeur_id, destination, beneficiaire, motif, statut, societe, destination_type, base_destination_id, base_id, regional_manager, observations, bon)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
         ).bind(
           materiel_id, materiel_nom, uniteVal, qteNum, session.uid, destination||"", beneficiaire||"",
-          motif||"", societeD, destType, base_destination_id||"", base_id||"", regional_manager||"",
+          motif||"", statutInit, societeD, destType, base_destination_id||"", base_id||"", regional_manager||"",
           observations||"", bon||""
         ).run();
         const demandeId = result.meta.last_row_id;
         const demande = { id: demandeId, materiel_nom, unite: uniteVal, quantite: qteNum, destination, beneficiaire, motif };
-        const s1 = await env.DB.prepare(
-          "SELECT * FROM utilisateurs WHERE (email='eouedraogo@camusat.com' OR role='om_manager') AND actif=1 ORDER BY CASE WHEN email='eouedraogo@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
-        ).first();
-        if (s1) await mail(s1.email, `[Action requise] Demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeS1(demande, { nom: session.nom, role: session.role }, s1));
-        const gestNotif = await env.DB.prepare(
-          "SELECT * FROM utilisateurs WHERE email='icoulibaly@camusat.com' AND actif=1 LIMIT 1"
-        ).first();
-        if (gestNotif) {
-          await mail(gestNotif.email, `🔔 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
+        if (isDirectS2) {
+          const s2 = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE (email='amangane@camusat.com' OR role='directeur_operations') AND actif=1 ORDER BY CASE WHEN email='amangane@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
+          ).first();
+          if (s2) await mail(s2.email, `[Validation S2] Demande #DEM-${String(demandeId).padStart(4,"0")} \u2014 ${materiel_nom}`, emailNouvelleDemandeS2(demande, { nom: session.nom, role: session.role }, { nom: "Circuit direct (" + (ROLES[session.role] || session.role) + ")" }, s2));
+        } else {
+          const s1 = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE (email='eouedraogo@camusat.com' OR role='om_manager') AND actif=1 ORDER BY CASE WHEN email='eouedraogo@camusat.com' THEN 0 ELSE 1 END LIMIT 1"
+          ).first();
+          if (s1) await mail(s1.email, `[Action requise] Demande #DEM-${String(demandeId).padStart(4,"0")} \u2014 ${materiel_nom}`, emailNouvelleDemandeS1(demande, { nom: session.nom, role: session.role }, s1));
+          const gestNotif = await env.DB.prepare(
+            "SELECT * FROM utilisateurs WHERE email='icoulibaly@camusat.com' AND actif=1 LIMIT 1"
+          ).first();
+          if (gestNotif) {
+            await mail(gestNotif.email, `\uD83D\uDD14 Nouvelle demande #DEM-${String(demandeId).padStart(4,"0")} \u2014 ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
+          }
+        } — ${materiel_nom}`, emailNouvelleDemandeGestionnaire(demande, { nom: session.nom, role: session.role }, gestNotif));
         }
         return json({ ok: true, id: demandeId, message: "Demande créée. Notifications envoyées." });
       }
@@ -1315,7 +1327,7 @@ export default {
           const gestFinal = await env.DB.prepare(
             "SELECT * FROM utilisateurs WHERE email='icoulibaly@camusat.com' AND actif=1 LIMIT 1"
           ).first();
-          const bonHtml = emailBonDeSortie(demande, demandeur, valideurN1, { nom: session.nom });
+          const bonHtml = emailBonDeSortie(demande, demandeur, valideurN1 || (["chef_projet_gc","chef_projet_fo"].includes(demandeur?.role) ? { nom: "Circuit direct (" + (ROLES[demandeur.role] || demandeur.role) + ")" } : null), { nom: session.nom });
           if (gestFinal) {
             await mail(gestFinal.email, `📋 Bon de sortie BS-${String(demande.id).padStart(4,"0")} — ${demande.materiel_nom}`, bonHtml);
           }

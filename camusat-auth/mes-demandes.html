@@ -102,12 +102,12 @@ const token = localStorage.getItem('camusat_token');
 const user  = JSON.parse(localStorage.getItem('camusat_user') || 'null');
 if (!token || !user) window.location.href = 'login.html';
 
-const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager'];
+const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager','chef_projet_gc','chef_projet_fo'];
 if (!DEMANDEURS_ROLES.includes(user?.role) && user?.est_demandeur !== 1) window.location.href = 'index.html';
 
 const ROLE_LABELS = {
   admin:'Administrateur', gestionnaire_stock:'Gestionnaire de Stock',
-  om_manager:'O&M (S1)', chef_projet:'Chef Projet ESCO', directeur_operations:'Directeur des Opérations',
+  om_manager:'O&M (S1)', chef_projet:'Chef Projet ESCO', chef_projet_gc:'Chef Projet GC', chef_projet_fo:'Chef Projet FO', directeur_operations:'Directeur des Opérations',
   fme:'FME', regional_manager:'Régional Manager', backoffice:'Backoffice',
   responsable_visibilite:'Responsable Visibilité', superviseur_esco:'Superviseur ESCO',
 };

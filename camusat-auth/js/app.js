@@ -272,8 +272,10 @@ function renderSidebarAuth(activePage) {
     observateur:             'Observateur',
     pm_cm:                   'PM/CM Planner',
     rollout_manager:         'Rollout Manager',
+    chef_projet_gc:          'Chef Projet GC',
+    chef_projet_fo:          'Chef Projet FO',
   };
-  const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager'];
+  const DEMANDEURS_ROLES = ['fme','regional_manager','backoffice','responsable_visibilite','superviseur_esco','pm_cm','rollout_manager','chef_projet_gc','chef_projet_fo'];
   const isDemandeur = DEMANDEURS_ROLES.includes(user?.role) || user?.est_demandeur === 1;
   const isObservateur = user?.role === 'observateur';
   return `
