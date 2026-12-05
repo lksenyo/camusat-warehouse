@@ -120,6 +120,9 @@ localStorage.setItem('camusat_theme','light'); localStorage.setItem('aktivco_the
     catalogue:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></svg>',
     admin:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V7l7-4z"/></svg>',
     switchCo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    historique: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>',
+    validations: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/></svg>',
   };
 
   const overlay = document.createElement('div');
@@ -140,6 +143,11 @@ localStorage.setItem('camusat_theme','light'); localStorage.setItem('aktivco_the
       <a class="ak-sb-item ${activePage==='entree'?'active':''}" href="/aktivco-entree.html">${icons.sortie}<span>Retour de Matériel</span></a>
       <a class="ak-sb-item ${activePage==='import'?'active':''}" href="/aktivco-import.html">${icons.catalogue}<span>Import Stock</span></a>
     
+<div class="ak-sb-sec">Suivi</div>
+      <a class="ak-sb-item ${activePage==='historique'?'active':''}" href="/historique.html">${icons.historique}<span>Historique</span></a>
+      <a class="ak-sb-item ${activePage==='stats'?'active':''}" href="/stats.html">${icons.stats}<span>Statistiques</span></a>
+      <a class="ak-sb-item ${activePage==='validation'?'active':''}" href="/validation.html">${icons.validations}<span>Validations</span></a>
+
 ${isAdmin ? `<div class="ak-sb-sec">Administration</div><a class="ak-sb-item ${activePage==='admin'?'active':''}" href="/aktivco-admin.html">${icons.admin}<span>Utilisateurs & Accès</span></a>` : ''}
 <div class="ak-sb-sec">Espace</div>
 <a class="ak-sb-item" href="/company-select.html">${icons.switchCo}<span>Changer de Compte Stock</span></a>
