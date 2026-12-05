@@ -296,7 +296,7 @@ async function loadDashboard() {
           const ds  = d?d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'—';
           return `<div class="mv-row">
             <div class="mv-type ${out?'out':'in'}"><i class="ti ${out?'ti-arrow-up-circle':'ti-arrow-down-circle'}"></i></div>
-            <div class="mv-info"><div class="mv-nom">${esc(mv.materiel_nom||'—')}</div><div class="mv-sub">${esc(ds)} · ${esc(mv.beneficiaire||mv.responsable||'—'}</div></div>
+            <div class="mv-info"><div class="mv-nom">${esc(mv.materiel_nom||'—')}</div><div class="mv-sub">${esc(ds)} · ${esc(mv.beneficiaire||mv.responsable||'—')}))}</div></div>
             <div class="mv-qty ${out?'qty-out':'qty-in'}">${out?'-':'+'}${mv.qte}</div>
           </div>`;}).join('');
   }
