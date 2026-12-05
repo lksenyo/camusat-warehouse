@@ -40,13 +40,13 @@
           <select class="form-select" id="dem-benef">
             <option value="">-- Sélectionner --</option>
             <optgroup label="Prestataires ESCO">
-              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_esco').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_esco').map(b=>`<option value="${esc(b.code)}">${esc(b.nom)}</option>`).join('')}
             </optgroup>
             <optgroup label="Prestataires FO">
-              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_fo').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='prestataire_fo').map(b=>`<option value="${esc(b.code)}">${esc(b.nom)}</option>`).join('')}
             </optgroup>
             <optgroup label="FMEs">
-              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='fme').map(b=>`<option value="${b.code}">${b.nom}</option>`).join('')}
+              ${CAMUSAT_DATA.beneficiaires.filter(b=>b.type==='fme').map(b=>`<option value="${esc(b.code)}">${esc(b.nom)}</option>`).join('')}
             </optgroup>
           </select>
         </div>
@@ -127,7 +127,7 @@ document.getElementById('app').innerHTML = `
     <header class="topbar">
       <div>
         <div class="topbar-title">Mes demandes de matériel</div>
-        <div class="topbar-sub">${todayLabel()} · ${ROLE_LABELS[user.role] || user.role}</div>
+        <div class="topbar-sub">${todayLabel()} · ${esc(ROLE_LABELS[user.role] || user.role)}</div>
       </div>
       <div class="topbar-right">
         <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème"><i class="ti ti-sun"></i></button>
@@ -348,13 +348,13 @@ function renderTable(demandes) {
             <div class="ref-date">${fmtShort(d.cree_le)}</div>
           </td>
           <td>
-            <div class="prod-name">${d.materiel_nom}</div>
+            <div class="prod-name">${esc(d.materiel_nom)}</div>
             <div class="prod-ref">${d.materiel_id}</div>
           </td>
           <td style="font-weight:700;color:var(--red);">-${d.quantite}</td>
-          <td style="font-size:12px;">${d.beneficiaire || '—'}</td>
+          <td style="font-size:12px;">${esc(d.beneficiaire || '—')}</td>
           <td>
-            <div class="dest-main">${(d.destination||'').split('—')[0]?.trim()}</div>
+            <div class="dest-main">${esc((d.destination||'').split('—')[0]?.trim())}</div>
           </td>
           <td>
             <div>
@@ -367,7 +367,7 @@ function renderTable(demandes) {
           <td>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${d.statut === 'rejete' ? `
-                <button class="btn btn-sm" style="background:var(--warning-bg);color:var(--warning);border-color:var(--warning-bdr);" onclick="voirRejet('${d.motif_rejet||''}')">
+                <button class="btn btn-sm" style="background:var(--warning-bg);color:var(--warning);border-color:var(--warning-bdr);" onclick="voirRejet('${esc((d.motif_rejet||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' '))}')">
                   <i class="ti ti-info-circle"></i> Motif
                 </button>
                 <button class="btn btn-sm" style="background:var(--blue-light);color:var(--blue);border-color:var(--blue-muted);" onclick="openModal(${JSON.stringify(d).replace(/"/g,'&quot;')})">
@@ -375,7 +375,7 @@ function renderTable(demandes) {
                 </button>
               ` : ''}
               ${(d.statut === 'approuve' && user?.role === 'gestionnaire_stock') ? `
-                <button class="btn btn-sm" style="background:#1a7a45;color:#fff;border-color:#1a7a45;" onclick="confirmerSortie(${d.id},'${(d.materiel_nom||'').replace(/'/g,"\\'")}')">
+                <button class="btn btn-sm" style="background:#1a7a45;color:#fff;border-color:#1a7a45;" onclick="confirmerSortie(${d.id},'${esc((d.materiel_nom||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"))}')">
                   <i class="ti ti-package-export"></i> Confirmer sortie
                 </button>
               ` : ''}
